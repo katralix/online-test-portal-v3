@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0">
+
+<title>Administrator Login</title>
+
+<link rel="stylesheet"
+href="styles.css">
+
+</head>
+
+
+<body>
+
+
+<div class="login-page">
+
+<div class="login-card">
+
+
+<div class="login-logo">
+EX
+</div>
+
+
+<h1>Administrator Login</h1>
+
+<p class="subtitle">
+Online Examination Portal
+</p>
+
+
+<div id="errorBox"
+class="error hidden">
+</div>
+
+
+<form id="loginForm"><div id="adminCaptcha"></div>
+
+
+<div class="form-group">
+
+<label>
+Email Address
+</label>
+
+<input
+type="email"
+id="email"
+required
+autocomplete="username"
+placeholder="Enter administrator email">
+
+</div>
+
+
+<div class="form-group">
+
+<label>
+Password
+</label>
+
+<input
+type="password"
+id="password"
+required
+autocomplete="current-password"
+placeholder="Enter password">
+
+</div>
+
+
+<button
+type="submit"
+class="btn primary full-width"
+id="loginBtn">
+
+Login
+
+</button>
+
+
+</form>
+
+
+<div style="margin-top:25px;text-align:center">
+
+<a href="index.html"
+style="color:#64748b;font-size:14px">
+
+← Back to Home
+
+</a>
+
+</div>
+
+
+</div>
+
+</div>
+
+
+<script src="config.js"></script>
+
+
+<script type="module">
+
+import {
+    createClient
+}
+from
+"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+
+const supabase =
+createClient(
+    window.APP_CONFIG.SUPABASE_URL,
+    window.APP_CONFIG.SUPABASE_ANON_KEY
+);
+
+
+const form =
+document.getElementById("loginForm");
+
+
+const errorBox =
+document.getElementById("errorBox");
+
+
+const loginBtn =
+document.getElementById("loginBtn");
+
+
+function showError(message) {
+
+    errorBox.textContent =
+        message;
+
+    errorBox.classList.remove(
+        "hidden"
+    );
+
+}
+
+
+let captchaWidget = null;
+function renderCaptcha() {
+ if (captchaWidget !== null || !document.getElementById('adminCaptcha')) return;
+ try {
+  if (!window.APP_CONFIG.CAPTCHA_SITE_KEY || !window.turnstile) throw new Error('Security check unavailable. Reload the page.');
+  captchaWidget = window.turnstile.render('#adminCaptcha', {sitekey:window.APP_CONFIG.CAPTCHA_SITE_KEY});
+ } catch (e) { showError(e.message); }
+}
+if (document.readyState === 'complete') renderCaptcha();
+else window.addEventListener('load', renderCaptcha, {once:true});
+function captcha() {
+ if (captchaWidget === null || !window.turnstile) throw new Error('Security check unavailable. Reload the page.');
+ const token = window.turnstile.getResponse(captchaWidget);
+ if (!token) throw new Error('Complete the security check.');
+ return token;
+}
+function resetCaptcha() {
+ if (captchaWidget !== null && window.turnstile) {
+  try { window.turnstile.reset(captchaWidget); } catch { showError('Security check unavailable. Reload the page.'); }
+ }
+}
+let submitting = false;
+
+form.addEventListener(
+"submit",
+async function(event) {
+
+    event.preventDefault();
+    if (submitting) return;
+    submitting = true;
+
+    errorBox.classList.add(
+        "hidden"
+    );
+
+    loginBtn.disabled = true;
+
+    loginBtn.textContent =
+        "Signing in...";
+
+
+    const email =
+        document.getElementById(
+            "email"
+        ).value.trim();
+
+
+    const password =
+        document.getElementById(
+            "password"
+        ).value;
+
+
+    try {
+
+        const {
+            data,
+            error
+        } =
+        await supabase.auth
+        .signInWithPassword({
+            email,
+            password, options:{captchaToken:captcha()}
+        });
+
+
+        if (error) {
+            throw error;
+        }
+
+
+        const user =
+            data.user;
+
+
+        const {
+            data: profile,
+            error:
+                profileError
+        } =
+        await supabase
+        .from("profiles")
+        .select("*")
+        .eq(
+            "user_id",
+            user.id
+        )
+        .single();
+
+
+        if (profileError) {
+            throw profileError;
+        }
+
+
+        if (
+            profile.role ===
+            "super_admin"
+        ) {
+
+            window.location.href =
+                "super-admin.html";
+
+            return;
+
+        }
+
+
+        if (
+            profile.role ===
+            "school_admin"
+        ) {
+
+            window.location.href =
+                "admin.html";
+
+            return;
+
+        }
+
+
+        await supabase.auth.signOut();
+
+        throw new Error(
+            "Your account does not have administrator access."
+        );
+
+    }
+
+    catch (error) {
+
+        showError(
+            error.message ||
+            "Login failed."
+        );
+
+        resetCaptcha();
+        submitting = false;
+        loginBtn.disabled =
+            false;
+
+        loginBtn.textContent =
+            "Login";
+
+    }
+
+});
+
+</script>
+
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script></body>
+</html>

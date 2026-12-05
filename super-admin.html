@@ -1,0 +1,2196 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Super Admin | Examination Management System</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="config.js"></script>
+
+<style>
+:root{
+ --navy:#14263d;
+ --blue:#2563eb;
+ --green:#15803d;
+ --red:#dc2626;
+ --bg:#f1f5f9;
+ --border:#dce3ec;
+ --muted:#64748b;
+}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+
+body{
+ margin:0;
+ background:var(--bg);
+ color:#172033;
+ font-family:Arial,system-ui,sans-serif;
+}
+
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+
+header{
+ position:fixed;
+ top:0;left:0;right:0;
+ height:76px;
+ background:var(--navy);
+ color:white;
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ padding:12px 24px;
+ z-index:100;
+}
+
+.brand{font-size:20px;font-weight:750}
+.subtitle{font-size:12px;margin-top:5px;color:#cbd5e1}
+
+.sidebar{
+ position:fixed;
+ top:76px;bottom:0;left:0;
+ width:240px;
+ background:white;
+ border-right:1px solid var(--border);
+ padding:18px 12px;
+ overflow-y:auto;
+}
+
+.nav{
+ width:100%;
+ border:0;
+ background:transparent;
+ text-align:left;
+ padding:14px;
+ border-radius:8px;
+ color:#334155;
+ font-size:14px;
+ margin-bottom:5px;
+}
+
+.nav:hover,.nav.active{
+ background:#eaf1ff;
+ color:var(--blue);
+ font-weight:700;
+}
+
+main{
+ margin-left:240px;
+ padding:100px 24px 30px;
+}
+
+h1{font-size:26px;margin:0 0 20px}
+h2{font-size:20px;margin-top:0}
+h3{font-size:16px}
+
+.card{
+ background:white;
+ border:1px solid var(--border);
+ border-radius:12px;
+ padding:20px;
+ margin-bottom:18px;
+ box-shadow:0 3px 12px #00000006;
+}
+
+.grid{
+ display:grid;
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:15px;
+ margin-bottom:20px;
+}
+
+.stat{
+ background:white;
+ border:1px solid var(--border);
+ padding:20px;
+ border-radius:12px;
+}
+
+.stat strong{
+ display:block;
+ font-size:30px;
+ color:var(--navy);
+ margin-top:10px;
+}
+
+.row{display:flex;gap:14px;flex-wrap:wrap}
+.field{flex:1;min-width:180px}
+
+label{
+ display:block;
+ font-size:13px;
+ font-weight:700;
+ margin:12px 0 7px;
+}
+
+input,select,textarea{
+ width:100%;
+ padding:11px;
+ border:1px solid #cbd5e1;
+ border-radius:8px;
+ background:white;
+ color:#172033;
+}
+
+textarea{min-height:85px;resize:vertical}
+
+.btn{
+ border:0;
+ background:var(--blue);
+ color:white;
+ padding:10px 15px;
+ border-radius:7px;
+ font-size:13px;
+ font-weight:700;
+}
+
+.btn.secondary{background:#e2e8f0;color:#172033}
+.btn.success{background:var(--green)}
+.btn.danger{background:var(--red)}
+
+.actions{
+ display:flex;
+ flex-wrap:wrap;
+ gap:8px;
+ margin-top:15px;
+}
+
+.muted{color:var(--muted);font-size:13px}
+
+.badge{
+ display:inline-block;
+ padding:5px 10px;
+ border-radius:20px;
+ background:#e2e8f0;
+ font-size:11px;
+ font-weight:700;
+}
+
+.badge.active{background:#dcfce7;color:#166534}
+.badge.inactive{background:#fee2e2;color:#991b1b}
+
+.school-card{
+ border:1px solid var(--border);
+ padding:18px;
+ border-radius:10px;
+ margin:14px 0;
+}
+
+.school-logo{
+ width:55px;
+ height:55px;
+ object-fit:contain;
+ border-radius:8px;
+ border:1px solid var(--border);
+}
+
+.table-wrap{overflow:auto}
+
+table{
+ width:100%;
+ border-collapse:collapse;
+ font-size:13px;
+}
+
+th,td{
+ padding:12px;
+ border-bottom:1px solid var(--border);
+ text-align:left;
+ vertical-align:top;
+}
+
+th{background:#f8fafc;white-space:nowrap}
+
+.notice{
+ padding:14px;
+ border:1px solid #bfdbfe;
+ background:#eff6ff;
+ border-radius:8px;
+ font-size:13px;
+ line-height:1.6;
+ margin:15px 0;
+}
+
+.toast{
+ position:fixed;
+ right:20px;bottom:20px;
+ max-width:420px;
+ background:var(--navy);
+ color:white;
+ padding:16px;
+ border-radius:10px;
+ z-index:1000;
+ box-shadow:0 5px 25px #0003;
+ white-space:pre-wrap;
+}
+
+.toast.error{background:#991b1b}
+
+.modal{
+ position:fixed;
+ inset:0;
+ background:#0f172a99;
+ z-index:300;
+ display:flex;
+ justify-content:center;
+ align-items:center;
+ padding:20px;
+}
+
+.modal-body{
+ background:white;
+ border-radius:14px;
+ padding:24px;
+ width:100%;
+ max-width:650px;
+ max-height:90vh;
+ overflow:auto;
+}
+
+.bar{
+ height:12px;
+ background:#e2e8f0;
+ border-radius:10px;
+ overflow:hidden;
+}
+
+.bar-fill{
+ height:100%;
+ background:var(--blue);
+}
+
+@media(max-width:900px){
+ .grid{grid-template-columns:repeat(2,1fr)}
+ .sidebar{width:180px}
+ main{margin-left:180px;padding:95px 12px 20px}
+}
+
+@media(max-width:600px){
+ header{height:72px;padding:10px}
+ .brand{font-size:14px}
+ .subtitle{font-size:10px}
+
+ .sidebar{
+  top:72px;bottom:auto;right:0;
+  width:100%;height:55px;
+  display:flex;
+  overflow-x:auto;
+  padding:7px;
+  gap:5px;
+ }
+
+ .nav{
+  width:auto;
+  white-space:nowrap;
+  margin:0;
+  padding:10px;
+ }
+
+ main{margin-left:0;padding:145px 10px 20px}
+ .card{padding:14px}
+ .stat{padding:13px}
+ .stat strong{font-size:24px}
+}
+
+@media print{
+ header,.sidebar,.actions,.toast{display:none!important}
+ main{margin:0;padding:0}
+ body{background:white}
+ .card{box-shadow:none}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div>
+  <div class="brand">Examination Management System</div>
+  <div class="subtitle">Super Administrator Control Panel</div>
+ </div>
+
+ <div style="text-align:right">
+  <div id="adminName" class="subtitle"></div>
+  <button class="btn secondary" onclick="logout()">Logout</button>
+ </div>
+</header>
+
+<aside class="sidebar">
+ <button class="nav active" data-page="dashboard"
+ onclick="navigate('dashboard')">Dashboard</button>
+
+ <button class="nav" data-page="schools"
+ onclick="navigate('schools')">Manage Schools</button>
+
+ <button class="nav" data-page="register"
+ onclick="navigate('register')">Register School</button>
+
+ <button class="nav" data-page="admins"
+ onclick="navigate('admins')">Administrators</button>
+
+ <button class="nav" data-page="exams"
+ onclick="navigate('exams')">All Examinations</button>
+
+ <button class="nav" data-page="results"
+ onclick="navigate('results')">Student Results</button>
+
+ <button class="nav" data-page="analytics"
+ onclick="navigate('analytics')">Analytics</button>
+
+ <button class="nav" data-page="account"
+ onclick="navigate('account')">Account Settings</button>
+</aside>
+
+<main>
+
+<section id="loading">
+ <div class="card">
+  <h2>Loading Super Admin Dashboard...</h2>
+  <p id="loadingMessage"></p>
+ </div>
+</section>
+
+<!-- DASHBOARD -->
+
+<section id="dashboard" class="page" hidden>
+
+ <h1>System Overview</h1>
+
+ <div class="grid">
+  <div class="stat">
+   Registered Schools
+   <strong id="totalSchools">0</strong>
+  </div>
+
+  <div class="stat">
+   Active Schools
+   <strong id="activeSchools">0</strong>
+  </div>
+
+  <div class="stat">
+   Examinations
+   <strong id="totalExams">0</strong>
+  </div>
+
+  <div class="stat">
+   Submitted Attempts
+   <strong id="totalAttempts">0</strong>
+  </div>
+ </div>
+
+ <div class="grid">
+  <div class="stat">
+   School Administrators
+   <strong id="totalAdmins">0</strong>
+  </div>
+
+  <div class="stat">
+   Inactive Schools
+   <strong id="inactiveSchools">0</strong>
+  </div>
+
+  <div class="stat">
+   Published Exams
+   <strong id="publishedExams">0</strong>
+  </div>
+
+  <div class="stat">
+   Draft Exams
+   <strong id="draftExams">0</strong>
+  </div>
+ </div>
+
+ <div class="card">
+  <h2>Recently Registered Schools</h2>
+  <div id="recentSchools"></div>
+
+  <div class="actions">
+   <button class="btn" onclick="navigate('register')">
+    + Register New School
+   </button>
+
+   <button class="btn secondary" onclick="refreshAll()">
+    Refresh Dashboard
+   </button>
+  </div>
+ </div>
+
+</section>
+
+<!-- SCHOOL MANAGEMENT -->
+
+<section id="schools" class="page" hidden>
+
+ <h1>Manage Schools</h1>
+
+ <div class="card">
+  <div class="row">
+
+   <div class="field">
+    <label>Search School</label>
+    <input id="schoolSearch"
+    placeholder="School name or code"
+    oninput="renderSchools()">
+   </div>
+
+   <div class="field">
+    <label>School Status</label>
+    <select id="schoolStatus" onchange="renderSchools()">
+     <option value="all">All Schools</option>
+     <option value="active">Active</option>
+     <option value="inactive">Inactive</option>
+    </select>
+   </div>
+
+  </div>
+
+  <div class="actions">
+   <button class="btn" onclick="navigate('register')">
+    + Register School
+   </button>
+
+   <button class="btn secondary" onclick="refreshAll()">
+    Refresh
+   </button>
+  </div>
+ </div>
+
+ <div id="schoolList"></div>
+
+</section>
+
+<!-- REGISTER SCHOOL -->
+
+<section id="register" class="page" hidden>
+
+ <h1>Register New School</h1>
+
+ <form id="registerForm">
+
+  <div class="card">
+   <h2>School Information</h2>
+
+   <label>School / College Name</label>
+   <input id="regSchoolName" required maxlength="200">
+
+   <label>Unique School Code</label>
+   <input id="regSchoolCode"
+   required pattern="[A-Za-z0-9_-]{3,20}"
+   maxlength="20"
+   placeholder="Example: SCHOOL001">
+
+   <div class="row">
+    <div class="field">
+     <label>School Email</label>
+     <input id="regSchoolEmail" type="email">
+    </div>
+
+    <div class="field">
+     <label>School Phone</label>
+     <input id="regSchoolPhone" maxlength="30">
+    </div>
+   </div>
+
+   <label>School Address</label>
+   <textarea id="regSchoolAddress" maxlength="1000"></textarea>
+  </div>
+
+  <div class="card">
+   <h2>First School Administrator</h2>
+
+   <label>Administrator Name</label>
+   <input id="regAdminName" required maxlength="150">
+
+   <label>Administrator Login Email</label>
+   <input id="regAdminEmail" type="email" required>
+
+   <label>Initial Password</label>
+   <input id="regAdminPassword"
+   type="password" required minlength="12"
+   maxlength="72" autocomplete="new-password">
+
+   <div class="notice">
+    Create a unique password containing at least 12 characters.
+    Share the credentials securely with the authorized school administrator.
+   </div>
+
+   <div class="actions">
+    <button class="btn success" type="submit">
+     Register School and Administrator
+    </button>
+   </div>
+  </div>
+
+ </form>
+
+</section>
+
+<!-- ADMINISTRATORS -->
+
+<section id="admins" class="page" hidden>
+
+ <h1>School Administrators</h1>
+
+ <div class="card">
+
+  <label>Select School</label>
+  <select id="adminSchool" onchange="loadAdmins()"></select>
+
+  <div class="actions">
+   <button class="btn" onclick="openAddAdmin()">
+    + Add Administrator
+   </button>
+
+   <button class="btn secondary" onclick="loadAdmins()">
+    Refresh Administrators
+   </button>
+  </div>
+
+ </div>
+
+ <div class="card table-wrap">
+
+  <table>
+   <thead>
+    <tr>
+     <th>Administrator Name</th>
+     <th>Login Email</th>
+     <th>Last Login</th>
+     <th>Actions</th>
+    </tr>
+   </thead>
+
+   <tbody id="adminRows"></tbody>
+  </table>
+
+ </div>
+
+</section>
+
+<!-- EXAMINATIONS -->
+
+<section id="exams" class="page" hidden>
+
+ <h1>All Examinations</h1>
+
+ <div class="card">
+  <div class="row">
+
+   <div class="field">
+    <label>Filter by School</label>
+    <select id="examSchool" onchange="renderExams()"></select>
+   </div>
+
+   <div class="field">
+    <label>Search Examination</label>
+    <input id="examSearch" oninput="renderExams()">
+   </div>
+
+   <div class="field">
+    <label>Publication Status</label>
+    <select id="examStatus" onchange="renderExams()">
+     <option value="all">All</option>
+     <option value="published">Published</option>
+     <option value="draft">Draft</option>
+    </select>
+   </div>
+
+  </div>
+ </div>
+
+ <div class="card table-wrap">
+  <table>
+   <thead>
+    <tr>
+     <th>School</th>
+     <th>Examination</th>
+     <th>Standard</th>
+     <th>Duration</th>
+     <th>Scheduled Start</th>
+     <th>Status</th>
+     <th>Attempts</th>
+     <th>Actions</th>
+    </tr>
+   </thead>
+
+   <tbody id="examRows"></tbody>
+  </table>
+ </div>
+
+</section>
+
+<!-- STUDENT RESULTS -->
+
+<section id="results" class="page" hidden>
+
+ <h1>Student Results</h1>
+
+ <div class="card">
+
+  <div class="row">
+
+   <div class="field">
+    <label>Select School</label>
+    <select id="resultSchool"
+    onchange="fillResultExams();renderResults()"></select>
+   </div>
+
+   <div class="field">
+    <label>Select Examination</label>
+    <select id="resultExam" onchange="renderResults()"></select>
+   </div>
+
+   <div class="field">
+    <label>Search Student</label>
+    <input id="studentSearch"
+    placeholder="Student name or ID"
+    oninput="renderResults()">
+   </div>
+
+  </div>
+
+  <div class="actions">
+   <button class="btn success" onclick="exportResults()">
+    Download Excel
+   </button>
+
+   <button class="btn secondary" onclick="window.print()">
+    Print / Save as PDF
+   </button>
+
+   <button class="btn secondary" onclick="refreshAll()">
+    Refresh Results
+   </button>
+  </div>
+
+ </div>
+
+ <div class="grid">
+  <div class="stat">
+   Submitted Attempts
+   <strong id="resultCount">0</strong>
+  </div>
+
+  <div class="stat">
+   Highest Score
+   <strong id="highestScore">0</strong>
+  </div>
+
+  <div class="stat">
+   Average Score
+   <strong id="averageScore">0</strong>
+  </div>
+
+  <div class="stat">
+   Lowest Score
+   <strong id="lowestScore">0</strong>
+  </div>
+ </div>
+
+ <div class="card table-wrap">
+  <table>
+   <thead>
+    <tr>
+     <th>Exam Rank</th>
+     <th>School</th>
+     <th>Examination</th>
+     <th>Student Name</th>
+     <th>Student ID</th>
+     <th>Score</th>
+     <th>Correct</th>
+     <th>Wrong</th>
+     <th>Unanswered</th>
+     <th>Submitted</th>
+    </tr>
+   </thead>
+
+   <tbody id="resultRows"></tbody>
+  </table>
+ </div>
+
+</section>
+
+<!-- ANALYTICS -->
+
+<section id="analytics" class="page" hidden>
+
+ <h1>School-wise Analytics</h1>
+
+ <div class="card">
+  <h2>Submitted Attempts by School</h2>
+  <div id="analyticsBars"></div>
+ </div>
+
+ <div class="card table-wrap">
+  <table>
+   <thead>
+    <tr>
+     <th>School</th>
+     <th>Administrators</th>
+     <th>Total Exams</th>
+     <th>Published</th>
+     <th>Attempts</th>
+     <th>Average Raw Marks</th>
+    </tr>
+   </thead>
+
+   <tbody id="analyticsRows"></tbody>
+  </table>
+ </div>
+
+</section>
+
+<!-- ACCOUNT SETTINGS -->
+
+<section id="account" class="page" hidden>
+
+ <h1>Account Settings</h1>
+
+ <div class="card">
+  <h2>Super Administrator Profile</h2>
+
+  <label>Name</label>
+  <input id="accountName" readonly>
+
+  <label>Email</label>
+  <input id="accountEmail" readonly>
+
+  <label>Account Role</label>
+  <input value="Super Administrator" readonly>
+ </div>
+
+ <div class="card">
+
+  <h2>Change Password</h2>
+
+  <form id="passwordForm"><div id="superCaptcha"></div>
+
+   <label>Current Password</label>
+   <input id="currentPassword" type="password"
+   autocomplete="current-password" required>
+
+   <label>New Password</label>
+   <input id="newPassword" type="password"
+   minlength="12" maxlength="72"
+   autocomplete="new-password" required>
+
+   <label>Confirm New Password</label>
+   <input id="confirmPassword" type="password"
+   autocomplete="new-password" required>
+
+   <div class="actions">
+    <button class="btn" type="submit">Change Password</button>
+   </div>
+
+  </form>
+ </div>
+
+</section>
+
+</main>
+
+<!-- EDIT SCHOOL MODAL -->
+
+<div id="schoolModal" class="modal" hidden>
+ <div class="modal-body">
+
+  <h2>Edit School Details</h2>
+
+  <form id="editSchoolForm">
+
+   <input type="hidden" id="editSchoolId">
+
+   <label>School Name</label>
+   <input id="editSchoolName" required maxlength="200">
+
+   <label>School Code (Read only)</label>
+   <input id="editSchoolCode" readonly>
+
+   <label>Email</label>
+   <input id="editSchoolEmail" type="email">
+
+   <label>Phone</label>
+   <input id="editSchoolPhone" maxlength="30">
+
+   <label>Address</label>
+   <textarea id="editSchoolAddress" maxlength="1000"></textarea>
+
+   <div class="actions">
+    <button class="btn success" type="submit">Save Changes</button>
+    <button class="btn secondary" type="button"
+    onclick="closeModal('schoolModal')">Cancel</button>
+   </div>
+
+  </form>
+ </div>
+</div>
+
+<!-- ADD ADMINISTRATOR MODAL -->
+
+<div id="addAdminModal" class="modal" hidden>
+ <div class="modal-body">
+
+  <h2>Add School Administrator</h2>
+
+  <form id="addAdminForm">
+
+   <input type="hidden" id="addAdminSchoolId">
+
+   <label>School</label>
+   <input id="addAdminSchoolName" readonly>
+
+   <label>Administrator Name</label>
+   <input id="addAdminName" required maxlength="150">
+
+   <label>Login Email</label>
+   <input id="addAdminEmail" type="email" required>
+
+   <label>Initial Password</label>
+   <input id="addAdminPassword" type="password"
+   required minlength="12" maxlength="72"
+   autocomplete="new-password">
+
+   <div class="actions">
+    <button class="btn success" type="submit">
+     Create Administrator
+    </button>
+
+    <button class="btn secondary" type="button"
+    onclick="closeModal('addAdminModal')">Cancel</button>
+   </div>
+
+  </form>
+ </div>
+</div>
+
+<!-- RESET PASSWORD MODAL -->
+
+<div id="resetModal" class="modal" hidden>
+ <div class="modal-body">
+
+  <h2>Reset Administrator Password</h2>
+
+  <form id="resetForm">
+
+   <input type="hidden" id="resetUserId">
+
+   <label>Administrator</label>
+   <input id="resetAdminName" readonly>
+
+   <label>New Password</label>
+   <input id="resetPassword" type="password"
+   minlength="12" maxlength="72"
+   autocomplete="new-password" required>
+
+   <label>Confirm Password</label>
+   <input id="resetConfirm" type="password"
+   autocomplete="new-password" required>
+
+   <div class="notice">
+    Share the new password securely with the administrator.
+    Existing login sessions may remain valid temporarily.
+   </div>
+
+   <div class="actions">
+    <button class="btn danger" type="submit">
+     Reset Password
+    </button>
+
+    <button class="btn secondary" type="button"
+    onclick="closeModal('resetModal')">Cancel</button>
+   </div>
+
+  </form>
+ </div>
+</div>
+
+<!-- EDIT ADMIN NAME MODAL -->
+
+<div id="adminNameModal" class="modal" hidden>
+ <div class="modal-body">
+
+  <h2>Edit Administrator Name</h2>
+
+  <form id="adminNameForm">
+
+   <input type="hidden" id="editAdminUserId">
+
+   <label>Administrator Name</label>
+   <input id="editAdminFullName" required maxlength="150">
+
+   <div class="actions">
+    <button class="btn success" type="submit">Save Name</button>
+
+    <button class="btn secondary" type="button"
+    onclick="closeModal('adminNameModal')">Cancel</button>
+   </div>
+
+  </form>
+ </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+
+const db = window.supabase.createClient(
+ window.APP_CONFIG.SUPABASE_URL,
+ window.APP_CONFIG.SUPABASE_ANON_KEY
+);
+
+let currentUser=null;
+let profile=null;
+let schools=[];
+let profiles=[];
+let exams=[];
+let attempts=[];
+let administrators=[];
+let resultData=[];
+let ready=false;
+let toastTimer;
+let adminRequest=0;
+
+function esc(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
+ }[c]));
+}
+
+function check(error){
+ if(error)throw new Error(error.message);
+}
+
+function notify(message,error=false){
+ clearTimeout(toastTimer);
+
+ $("toast").textContent=message;
+ $("toast").className="toast"+(error?" error":"");
+ $("toast").hidden=false;
+
+ toastTimer=setTimeout(()=>{
+  $("toast").hidden=true;
+ },6500);
+}
+
+function fmt(value){
+ if(!value)return "—";
+
+ return new Date(value).toLocaleString("en-IN",{
+  timeZone:"Asia/Kolkata",
+  dateStyle:"medium",
+  timeStyle:"short"
+ })+" IST";
+}
+
+function average(values){
+ return values.length
+ ? values.reduce((a,b)=>a+Number(b||0),0)/values.length
+ : 0;
+}
+
+function schoolName(id){
+ return schools.find(s=>s.id===id)?.name||"Unknown School";
+}
+
+function examName(id){
+ return exams.find(e=>e.id===id)?.title||"Unknown Examination";
+}
+
+function closeModal(id){
+ const modal=$(id);
+
+ modal.querySelectorAll('input[type="password"]')
+ .forEach(input=>input.value="");
+
+ modal.hidden=true;
+}
+
+function navigate(page){
+ if(!ready)return;
+
+ document.querySelectorAll(".page").forEach(el=>{
+  el.hidden=el.id!==page;
+ });
+
+ document.querySelectorAll(".nav").forEach(el=>{
+  el.classList.toggle("active",el.dataset.page===page);
+ });
+
+ if(page==="schools")renderSchools();
+ if(page==="admins")loadAdmins();
+ if(page==="exams")renderExams();
+ if(page==="results")renderResults();
+ if(page==="analytics")renderAnalytics();
+
+ window.scrollTo(0,0);
+}
+
+async function fetchAll(table,configure){
+ let all=[];
+ let offset=0;
+
+ while(true){
+
+  let query=db.from(table).select("*");
+
+  query=configure(query);
+
+  const {data,error}=await query.range(offset,offset+499);
+
+  check(error);
+
+  all.push(...(data||[]));
+
+  if(!data||data.length<500)break;
+
+  offset+=500;
+ }
+
+ return all;
+}
+
+async function invokeFunction(name,payload){
+
+ const {data,error}=await db.functions.invoke(name,{
+  body:payload
+ });
+
+ if(error){
+
+  let message=error.message;
+
+  try{
+   const details=await error.context.clone().json();
+   message=details.error||details.message||message;
+  }catch{}
+
+  throw new Error(message);
+ }
+
+ if(data?.error){
+  throw new Error(data.error);
+ }
+
+ if(!data?.success){
+  throw new Error("The operation was not confirmed.");
+ }
+
+ return data;
+}
+
+async function init(){
+
+ try{
+
+  const {data,error}=await db.auth.getUser();
+
+  check(error);
+
+  if(!data.user){
+   location.replace("login.html");
+   return;
+  }
+
+  currentUser=data.user;
+
+  const p=await db.from("profiles")
+   .select("*")
+   .eq("user_id",currentUser.id)
+   .single();
+
+  check(p.error);
+
+  profile=p.data;
+
+  if(profile.role==="school_admin"){
+   location.replace("admin.html");
+   return;
+  }
+
+  if(profile.role!=="super_admin"){
+   throw new Error("Super administrator access required.");
+  }
+
+  $("adminName").textContent=profile.full_name||currentUser.email;
+  $("accountName").value=profile.full_name||"";
+  $("accountEmail").value=currentUser.email||"";
+
+  await refreshAll(true);
+
+  ready=true;
+
+  $("loading").hidden=true;
+
+  navigate("dashboard");
+
+ }catch(error){
+
+  $("loadingMessage").textContent=error.message;
+  notify(error.message,true);
+
+ }
+}
+
+async function logout(){
+ await db.auth.signOut();
+ location.replace("login.html");
+}
+
+async function refreshAll(initial=false){
+
+ try{
+
+  const loaded=await Promise.all([
+
+   fetchAll("schools",q=>
+    q.order("created_at",{ascending:false}).order("id")
+   ),
+
+   fetchAll("profiles",q=>
+    q.eq("role","school_admin").order("user_id")
+   ),
+
+   fetchAll("tests",q=>
+    q.order("created_at",{ascending:false}).order("id")
+   ),
+
+   fetchAll("attempts",q=>
+    q.order("submitted_at",{ascending:false}).order("id")
+   )
+
+  ]);
+
+  schools=loaded[0];
+  profiles=loaded[1];
+  exams=loaded[2];
+  attempts=loaded[3].filter(a=>a.submitted_at);
+
+  fillSelectors();
+
+  renderDashboard();
+  renderSchools();
+  renderExams();
+  renderResults();
+  renderAnalytics();
+
+  if(!initial)notify("Dashboard data refreshed.");
+
+ }catch(error){
+
+  notify(error.message,true);
+
+  if(initial)throw error;
+
+ }
+}
+
+function fillSchoolSelector(id,allowAll){
+
+ const select=$(id);
+ const previous=select.value;
+
+ select.innerHTML=
+  (allowAll?'<option value="">All Schools</option>':
+   '<option value="">Select School</option>')+
+
+  schools.map(s=>`
+   <option value="${esc(s.id)}">
+    ${esc(s.name)} (${esc(s.code)})
+   </option>
+  `).join("");
+
+ if(schools.some(s=>s.id===previous)){
+  select.value=previous;
+ }else if(!allowAll&&schools.length){
+  select.value=schools[0].id;
+ }
+}
+
+function fillSelectors(){
+
+ fillSchoolSelector("adminSchool",false);
+ fillSchoolSelector("examSchool",true);
+ fillSchoolSelector("resultSchool",true);
+
+ fillResultExams();
+}
+
+function fillResultExams(){
+
+ const schoolId=$("resultSchool").value;
+ const select=$("resultExam");
+ const previous=select.value;
+
+ const available=exams.filter(e=>
+  !schoolId||e.school_id===schoolId
+ );
+
+ select.innerHTML='<option value="">All Examinations</option>'+
+  available.map(e=>`
+   <option value="${esc(e.id)}">
+    ${esc(e.title)} — ${esc(schoolName(e.school_id))}
+   </option>
+  `).join("");
+
+ if(available.some(e=>e.id===previous)){
+  select.value=previous;
+ }
+}
+
+function renderDashboard(){
+
+ $("totalSchools").textContent=schools.length;
+
+ $("activeSchools").textContent=
+  schools.filter(s=>s.active).length;
+
+ $("inactiveSchools").textContent=
+  schools.filter(s=>!s.active).length;
+
+ $("totalExams").textContent=exams.length;
+ $("totalAttempts").textContent=attempts.length;
+ $("totalAdmins").textContent=profiles.length;
+
+ $("publishedExams").textContent=
+  exams.filter(e=>e.published).length;
+
+ $("draftExams").textContent=
+  exams.filter(e=>!e.published).length;
+
+ $("recentSchools").innerHTML=schools.slice(0,5).map(s=>`
+  <div class="school-card">
+   <strong>${esc(s.name)}</strong>
+   <p class="muted">
+    ${esc(s.code)} | Registered ${esc(fmt(s.created_at))}
+   </p>
+
+   <span class="badge ${s.active?"active":"inactive"}">
+    ${s.active?"Active":"Inactive"}
+   </span>
+  </div>
+ `).join("")||"No schools registered.";
+
+}
+
+function renderSchools(){
+
+ const search=$("schoolSearch").value.trim().toLowerCase();
+ const status=$("schoolStatus").value;
+
+ const filtered=schools.filter(s=>{
+
+  const matchesSearch=
+   String(s.name).toLowerCase().includes(search)||
+   String(s.code).toLowerCase().includes(search);
+
+  const matchesStatus=
+   status==="all"||
+   (status==="active"&&s.active)||
+   (status==="inactive"&&!s.active);
+
+  return matchesSearch&&matchesStatus;
+
+ });
+
+ $("schoolList").innerHTML=filtered.map(s=>{
+
+  const adminCount=profiles.filter(p=>p.school_id===s.id).length;
+  const examCount=exams.filter(e=>e.school_id===s.id).length;
+  const attemptCount=attempts.filter(a=>a.school_id===s.id).length;
+
+  const logo=s.logo_url&&/^https:\/\//i.test(s.logo_url)
+   ? `<img class="school-logo" src="${esc(s.logo_url)}" alt="School logo">`
+   : "";
+
+  return `
+   <div class="card">
+
+    <div class="row">
+
+     ${logo}
+
+     <div style="flex:1">
+      <h3>${esc(s.name)}</h3>
+
+      <p class="muted">School Code: ${esc(s.code)}</p>
+      <p class="muted">Email: ${esc(s.email||"—")}</p>
+      <p class="muted">Phone: ${esc(s.phone||"—")}</p>
+      <p class="muted">${esc(s.address||"")}</p>
+     </div>
+
+     <div>
+      <span class="badge ${s.active?"active":"inactive"}">
+       ${s.active?"Active":"Inactive"}
+      </span>
+     </div>
+
+    </div>
+
+    <div class="notice">
+     Administrators: ${adminCount} |
+     Examinations: ${examCount} |
+     Submitted Attempts: ${attemptCount}
+    </div>
+
+    <div class="actions">
+
+     <button class="btn secondary"
+     onclick="editSchool('${s.id}')">Edit School</button>
+
+     <button class="btn"
+     onclick="manageAdmins('${s.id}')">Administrators</button>
+
+     <button class="btn secondary"
+     onclick="schoolExams('${s.id}')">Examinations</button>
+
+     <button class="btn secondary"
+     onclick="schoolResults('${s.id}')">Results</button>
+
+     <button class="btn ${s.active?"danger":"success"}"
+     onclick="toggleSchool('${s.id}')">
+      ${s.active?"Deactivate":"Activate"}
+     </button>
+
+    </div>
+
+   </div>
+  `;
+
+ }).join("")||'<div class="card">No matching schools.</div>';
+
+}
+
+$("regSchoolCode").addEventListener("input",()=>{
+ $("regSchoolCode").value=$("regSchoolCode").value.toUpperCase();
+});
+
+$("registerForm").addEventListener("submit",async event=>{
+
+ event.preventDefault();
+
+ const button=event.submitter;
+ button.disabled=true;
+
+ try{
+
+  const payload={
+
+   school_name:$("regSchoolName").value.trim(),
+
+   school_code:$("regSchoolCode").value.trim().toUpperCase(),
+
+   school_email:$("regSchoolEmail").value.trim(),
+
+   school_phone:$("regSchoolPhone").value.trim(),
+
+   school_address:$("regSchoolAddress").value.trim(),
+
+   admin_name:$("regAdminName").value.trim(),
+
+   admin_email:$("regAdminEmail").value.trim().toLowerCase(),
+
+   admin_password:$("regAdminPassword").value
+
+  };
+
+  if(!payload.school_name||!payload.admin_name){
+   throw new Error("School and administrator names are required.");
+  }
+
+  await invokeFunction("create-school-admin",payload);
+
+  $("registerForm").reset();
+
+  await refreshAll();
+
+  navigate("schools");
+
+  notify("School and administrator registered successfully.");
+
+ }catch(error){
+
+  notify(error.message,true);
+
+ }finally{
+
+  $("regAdminPassword").value="";
+  button.disabled=false;
+
+ }
+
+});
+
+function editSchool(id){
+
+ const s=schools.find(x=>x.id===id);
+ if(!s)return;
+
+ $("editSchoolId").value=s.id;
+ $("editSchoolName").value=s.name;
+ $("editSchoolCode").value=s.code;
+ $("editSchoolEmail").value=s.email||"";
+ $("editSchoolPhone").value=s.phone||"";
+ $("editSchoolAddress").value=s.address||"";
+
+ $("schoolModal").hidden=false;
+}
+
+$("editSchoolForm").addEventListener("submit",async event=>{
+
+ event.preventDefault();
+
+ const button=event.submitter;
+ button.disabled=true;
+
+ try{
+
+  const name=$("editSchoolName").value.trim();
+
+  if(!name)throw new Error("Enter the school name.");
+
+  const {error}=await db.from("schools")
+   .update({
+
+    name,
+
+    email:$("editSchoolEmail").value.trim()||null,
+
+    phone:$("editSchoolPhone").value.trim()||null,
+
+    address:$("editSchoolAddress").value.trim()||null,
+
+    updated_at:new Date().toISOString()
+
+   })
+   .eq("id",$("editSchoolId").value)
+   .select("id")
+   .single();
+
+  check(error);
+
+  closeModal("schoolModal");
+
+  await refreshAll();
+
+  notify("School details updated.");
+
+ }catch(error){
+
+  notify(error.message,true);
+
+ }finally{
+
+  button.disabled=false;
+
+ }
+
+});
+
+async function toggleSchool(id){
+
+ try{
+
+  const s=schools.find(x=>x.id===id);
+
+  if(!s)throw new Error("School not found.");
+
+  const message=s.active
+   ? "Deactivate "+s.name+"? New student sessions and school administrator access to examinations will be blocked. Existing student sessions can continue."
+   : "Activate "+s.name+"?";
+
+  if(!confirm(message))return;
+
+  const {error}=await db.from("schools")
+   .update({
+    active:!s.active,
+    updated_at:new Date().toISOString()
+   })
+   .eq("id",id)
+   .select("id")
+   .single();
+
+  check(error);
+
+  await refreshAll();
+
+  notify(s.active?"School deactivated.":"School activated.");
+
+ }catch(error){
+
+  notify(error.message,true);
+
+ }
+
+}
+
+function manageAdmins(id){
+
+ $("adminSchool").value=id;
+
+ navigate("admins");
+
+}
+
+async function loadAdmins(){
+
+ const id=$("adminSchool").value;
+ const request=++adminRequest;
+
+ administrators=[];
+
+ if(!id){
+  $("adminRows").innerHTML=
+   '<tr><td colspan="4">Select a school.</td></tr>';
+  return;
+ }
+
+ $("adminRows").innerHTML=
+  '<tr><td colspan="4">Loading administrators...</td></tr>';
+
+ try{
+
+  const data=await invokeFunction("manage-school-admin",{
+   action:"list_admins",
+   school_id:id
+  });
+
+  if(request!==adminRequest)return;
+
+  administrators=data.administrators||[];
+
+  $("adminRows").innerHTML=administrators.map(a=>`
+   <tr>
+    <td>${esc(a.full_name)}</td>
+    <td>${esc(a.email||"Unavailable")}</td>
+    <td>${esc(fmt(a.last_sign_in_at))}</td>
+
+    <td>
+     <div class="actions">
+      <button class="btn secondary"
+      onclick="openEditAdmin('${a.user_id}')">Edit Name</button>
+
+      <button class="btn danger"
+      onclick="openReset('${a.user_id}')">Reset Password</button>
+     </div>
+    </td>
+   </tr>
+  `).join("")||
+  '<tr><td colspan="4">No administrators found.</td></tr>';
+
+ }catch(error){
+
+  if(request!==adminRequest)return;
+
+  $("adminRows").innerHTML=
+   '<tr><td colspan="4">Unable to load administrators.</td></tr>';
+
+  notify(error.message,true);
+
+ }
+
+}
+
+function openAddAdmin(){
+
+ const s=schools.find(x=>x.id===$("adminSchool").value);
+
+ if(!s){
+  notify("Select a school first.",true);
+  return;
+ }
+
+ if(!s.active){
+  notify("Activate the school first.",true);
+  return;
+ }
+
+ $("addAdminForm").reset();
+
+ $("addAdminSchoolId").value=s.id;
+ $("addAdminSchoolName").value=s.name;
+
+ $("addAdminModal").hidden=false;
+
+}
+
+$("addAdminForm").addEventListener("submit",async event=>{
+
+ event.preventDefault();
+
+ const button=event.submitter;
+ button.disabled=true;
+
+ try{
+
+  await invokeFunction("manage-school-admin",{
+
+   action:"add_admin",
+
+   school_id:$("addAdminSchoolId").value,
+
+   full_name:$("addAdminName").value.trim(),
+
+   email:$("addAdminEmail").value.trim().toLowerCase(),
+
+   password:$("addAdminPassword").value
+
+  });
+
+  $("addAdminForm").reset();
+
+  closeModal("addAdminModal");
+
+  await refreshAll();
+
+  await loadAdmins();
+
+  notify("Additional administrator created.");
+
+ }catch(error){
+
+  notify(error.message,true);
+
+ }finally{
+
+  $("addAdminPassword").value="";
+  button.disabled=false;
+
+ }
+
+});
+
+function openReset(id){
+
+ const a=administrators.find(x=>x.user_id===id);
+
+ if(!a)return;
+
+ $("resetForm").reset();
+
+ $("resetUserId").value=id;
+ $("resetAdminName").value=a.full_name+" ("+(a.email||"")+")";
+
+ $("resetModal").hidden=false;
+
+}
+
+$("resetForm").addEventListener("submit",async event=>{
+
+ event.preventDefault();
+
+ const button=event.submitter;
+ button.disabled=true;
+
+ try{
+
+  const password=$("resetPassword").value;
+
+  if(password!==$("resetConfirm").value){
+   throw new Error("Passwords do not match.");
+  }
+
+  if(!confirm("Reset this administrator's password?"))return;
+
+  await invokeFunction("manage-school-admin",{
+
+   action:"reset_password",
+
+   user_id:$("resetUserId").value,
+
+   password
+
+  });
+
+  $("resetForm").reset();
+
+  closeModal("resetModal");
+
+  notify("Administrator password reset successfully.");
+
+ }catch(error){
+
+  notify(error.message,true);
+
+ }finally{
+
+  $("resetPassword").value="";
+  $("resetConfirm").value="";
+  button.disabled=false;
+
+ }
+
+});
+
+function openEditAdmin(id){
+
+ const a=administrators.find(x=>x.user_id===id);
+
+ if(!a)return;
+
+ $("editAdminUserId").value=id;
+ $("editAdminFullName").value=a.full_name;
+
+ $("adminNameModal").hidden=false;
+
+}
+
+$("adminNameForm").addEventListener("submit",async event=>{
+
+ event.preventDefault();
+
+ const button=event.submitter;
+ button.disabled=true;
+
+ try{
+
+  await invokeFunction("manage-school-admin",{
+
+   action:"update_admin_name",
+
+   user_id:$("editAdminUserId").value,
+
+   full_name:$("editAdminFullName").value.trim()
+
+  });
+
+  closeModal("adminNameModal");
+
+  await refreshAll();
+
+  await loadAdmins();
+
+  notify("Administrator name updated.");
+
+ }catch(error){
+
+  notify(error.message,true);
+
+ }finally{
+
+  button.disabled=false;
+
+ }
+
+});
+
+function schoolExams(id){
+
+ $("examSchool").value=id;
+
+ navigate("exams");
+
+}
+
+function renderExams(){
+
+ const schoolId=$("examSchool").value;
+ const search=$("examSearch").value.trim().toLowerCase();
+ const status=$("examStatus").value;
+
+ const filtered=exams.filter(e=>
+
+  (!schoolId||e.school_id===schoolId)&&
+
+  String(e.title).toLowerCase().includes(search)&&
+
+  (status==="all"||
+   (status==="published"&&e.published)||
+   (status==="draft"&&!e.published))
+
+ );
+
+ $("examRows").innerHTML=filtered.map(e=>`
+
+  <tr>
+
+   <td>${esc(schoolName(e.school_id))}</td>
+
+   <td>${esc(e.title)}</td>
+
+   <td>${esc(e.school_standard)}</td>
+
+   <td>${esc(e.minutes)} min</td>
+
+   <td>${esc(fmt(e.start_at))}</td>
+
+   <td>
+    <span class="badge ${e.published?"active":""}">
+     ${e.published?"Published":"Draft"}
+    </span>
+   </td>
+
+   <td>${attempts.filter(a=>a.test_id===e.id).length}</td>
+
+   <td>
+    <div class="actions">
+     <button class="btn secondary"
+     onclick="copyStudentLink('${e.id}')">Copy Link</button>
+
+     <button class="btn"
+     onclick="examResults('${e.id}')">Results</button>
+    </div>
+   </td>
+
+  </tr>
+
+ `).join("")||'<tr><td colspan="8">No examinations found.</td></tr>';
+
+}
+
+async function copyStudentLink(id){
+
+ const e=exams.find(x=>x.id===id);
+
+ if(!e)return;
+
+ const s=schools.find(x=>x.id===e.school_id);
+
+ if(!s)return;
+
+ const url=new URL("student.html",location.href);
+
+ url.searchParams.set("school",s.code);
+ url.searchParams.set("test",e.slug);
+
+ try{
+
+  await navigator.clipboard.writeText(url.href);
+
+  notify("Student examination link copied.");
+
+ }catch{
+
+  window.prompt("Copy student examination link:",url.href);
+
+ }
+
+}
+
+function schoolResults(id){
+
+ $("resultSchool").value=id;
+
+ fillResultExams();
+
+ $("resultExam").value="";
+
+ navigate("results");
+
+}
+
+function examResults(id){
+
+ const e=exams.find(x=>x.id===id);
+
+ if(!e)return;
+
+ $("resultSchool").value=e.school_id;
+
+ fillResultExams();
+
+ $("resultExam").value=id;
+
+ navigate("results");
+
+}
+
+function renderResults(){
+
+ const schoolId=$("resultSchool").value;
+ const examId=$("resultExam").value;
+ const search=$("studentSearch").value.trim().toLowerCase();
+
+ const sorted=[...attempts].sort((a,b)=>
+  String(a.test_id).localeCompare(String(b.test_id))||
+  Number(b.score)-Number(a.score)||
+  Date.parse(a.submitted_at)-Date.parse(b.submitted_at)
+ );
+
+ let currentExam=null;
+ let position=0;
+ let rank=0;
+ let lastScore=null;
+
+ const ranked=sorted.map(a=>{
+
+  const score=Number(a.score);
+
+  if(a.test_id!==currentExam){
+
+   currentExam=a.test_id;
+   position=0;
+   rank=0;
+   lastScore=null;
+
+  }
+
+  position++;
+
+  if(position===1||score!==lastScore){
+   rank=position;
+  }
+
+  lastScore=score;
+
+  return {...a,rank};
+
+ });
+
+ resultData=ranked.filter(a=>
+
+  (!schoolId||a.school_id===schoolId)&&
+
+  (!examId||a.test_id===examId)&&
+
+  (
+   String(a.student_name).toLowerCase().includes(search)||
+   String(a.student_id).toLowerCase().includes(search)
+  )
+
+ );
+
+ const scores=resultData.map(a=>Number(a.score));
+
+ $("resultCount").textContent=resultData.length;
+
+ $("highestScore").textContent=scores.length
+  ?scores.reduce((a,b)=>Math.max(a,b),-Infinity):0;
+
+ $("lowestScore").textContent=scores.length
+  ?scores.reduce((a,b)=>Math.min(a,b),Infinity):0;
+
+ $("averageScore").textContent=average(scores).toFixed(2);
+
+ $("resultRows").innerHTML=resultData.map(a=>`
+
+  <tr>
+
+   <td>${a.rank}</td>
+
+   <td>${esc(schoolName(a.school_id))}</td>
+
+   <td>${esc(examName(a.test_id))}</td>
+
+   <td>${esc(a.student_name)}</td>
+
+   <td>${esc(a.student_id)}</td>
+
+   <td><strong>${esc(a.score)}</strong></td>
+
+   <td>${esc(a.correct)}</td>
+
+   <td>${esc(a.wrong)}</td>
+
+   <td>${esc(a.unanswered)}</td>
+
+   <td>${esc(fmt(a.submitted_at))}</td>
+
+  </tr>
+
+ `).join("")||'<tr><td colspan="10">No submitted results found.</td></tr>';
+
+}
+
+function exportResults(){
+
+ try{
+
+  if(!resultData.length){
+   throw new Error("No results available to export.");
+  }
+
+  const rows=[
+
+   ["Exam Rank","School","Examination","Student Name",
+    "Student ID","Score","Correct","Wrong",
+    "Unanswered","Submitted"],
+
+   ...resultData.map(a=>[
+
+    a.rank,
+
+    schoolName(a.school_id),
+
+    examName(a.test_id),
+
+    String(a.student_name),
+
+    String(a.student_id),
+
+    Number(a.score),
+
+    Number(a.correct),
+
+    Number(a.wrong),
+
+    Number(a.unanswered),
+
+    fmt(a.submitted_at)
+
+   ])
+
+  ];
+
+  const sheet=XLSX.utils.aoa_to_sheet(rows);
+
+  sheet["!cols"]=[
+   {wch:12},{wch:30},{wch:30},{wch:25},{wch:18},
+   {wch:10},{wch:10},{wch:10},{wch:15},{wch:28}
+  ];
+
+  const book=XLSX.utils.book_new();
+
+  XLSX.utils.book_append_sheet(book,sheet,"Student Results");
+
+  XLSX.writeFile(book,"School-Examination-Results.xlsx");
+
+ }catch(error){
+
+  notify(error.message,true);
+
+ }
+
+}
+
+function renderAnalytics(){
+
+ const stats=schools.map(s=>{
+
+  const schoolExams=exams.filter(e=>e.school_id===s.id);
+
+  const schoolAttempts=attempts.filter(a=>a.school_id===s.id);
+
+  return {
+
+   name:s.name,
+
+   admins:profiles.filter(p=>p.school_id===s.id).length,
+
+   exams:schoolExams.length,
+
+   published:schoolExams.filter(e=>e.published).length,
+
+   attempts:schoolAttempts.length,
+
+   average:average(schoolAttempts.map(a=>a.score))
+
+  };
+
+ });
+
+ const max=stats.reduce((m,s)=>Math.max(m,s.attempts),1);
+
+ $("analyticsBars").innerHTML=stats.map(s=>`
+
+  <div style="margin:22px 0">
+
+   <strong>${esc(s.name)}</strong>
+
+   <p class="muted">${s.attempts} submitted attempts</p>
+
+   <div class="bar">
+    <div class="bar-fill"
+    style="width:${s.attempts/max*100}%"></div>
+   </div>
+
+  </div>
+
+ `).join("")||"No schools registered.";
+
+ $("analyticsRows").innerHTML=stats.map(s=>`
+
+  <tr>
+
+   <td>${esc(s.name)}</td>
+
+   <td>${s.admins}</td>
+
+   <td>${s.exams}</td>
+
+   <td>${s.published}</td>
+
+   <td>${s.attempts}</td>
+
+   <td>${s.average.toFixed(2)}</td>
+
+  </tr>
+
+ `).join("");
+
+}
+
+$("passwordForm").addEventListener("submit",async event=>{
+
+ event.preventDefault();
+
+ const button=event.submitter;
+ button.disabled=true;
+
+ try{
+
+  const password=$("newPassword").value;
+
+  if(password!==$("confirmPassword").value){
+   throw new Error("New passwords do not match.");
+  }
+
+  if(password.length<12){
+   throw new Error("Use at least 12 characters.");
+  }
+
+  const verify=await db.auth.signInWithPassword({
+
+   email:currentUser.email,
+
+   password:$("currentPassword").value, options:{captchaToken:window.turnstile?.getResponse()}
+
+  });
+
+  if(verify.error){
+   throw new Error("Current password verification failed.");
+  }
+
+  if(verify.data.user?.id!==currentUser.id){
+   throw new Error("Account verification failed.");
+  }
+
+  const {error}=await db.auth.updateUser({
+   password
+  });
+
+  check(error);
+
+  $("passwordForm").reset();
+
+  notify("Password changed successfully.");
+
+ }catch(error){
+
+  notify(error.message,true);
+
+ }finally{
+
+  $("passwordForm").reset();
+  button.disabled=false;
+
+ }
+
+});
+
+init();
+</script>
+
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script><script>window.addEventListener('load',()=>{if(window.APP_CONFIG.CAPTCHA_SITE_KEY)window.turnstile?.render('#superCaptcha',{sitekey:window.APP_CONFIG.CAPTCHA_SITE_KEY});});</script></body>
+</html>

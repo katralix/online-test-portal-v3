@@ -1,0 +1,2363 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Online Examination Portal</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script><script src="config.js"></script>
+
+<style>
+:root{
+ --navy:#14263d;
+ --blue:#2563eb;
+ --green:#15803d;
+ --red:#dc2626;
+ --purple:#7c3aed;
+ --bg:#f1f5f9;
+ --border:#dce3ec;
+ --muted:#64748b;
+}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+
+body{
+ margin:0;
+ background:var(--bg);
+ color:#172033;
+ font-family:Arial,system-ui,sans-serif;
+}
+
+button,input{font:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+
+header{
+ position:fixed;
+ top:0;left:0;right:0;
+ height:105px;
+ background:var(--navy);
+ color:white;
+ display:grid;
+ grid-template-columns:1fr 2fr 1fr;
+ align-items:center;
+ padding:12px 24px;
+ z-index:100;
+ gap:15px;
+}
+
+.header-left{
+ font-size:13px;
+ line-height:1.7;
+}
+
+.header-center{
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ gap:14px;
+ text-align:center;
+}
+
+.school-logo{
+ width:65px;
+ height:65px;
+ object-fit:contain;
+ background:white;
+ border-radius:8px;
+ padding:3px;
+}
+
+.school-name{
+ font-size:20px;
+ font-weight:750;
+}
+
+.test-name{
+ font-size:15px;
+ margin-top:6px;
+}
+
+.standard{
+ font-size:12px;
+ margin-top:5px;
+ color:#cbd5e1;
+}
+
+.header-right{
+ text-align:right;
+ font-size:13px;
+ line-height:1.5;
+}
+
+.timer{
+ font-size:27px;
+ font-weight:800;
+ color:#fde68a;
+ font-variant-numeric:tabular-nums;
+}
+
+.timer.danger{color:#fca5a5}
+
+.page{
+ max-width:850px;
+ margin:130px auto 25px;
+ padding:0 15px;
+}
+
+.card{
+ background:white;
+ border:1px solid var(--border);
+ border-radius:14px;
+ padding:25px;
+ margin-bottom:18px;
+ box-shadow:0 4px 15px #00000008;
+}
+
+h1{font-size:25px;margin-top:0}
+h2{font-size:20px;margin-top:0}
+
+label{
+ display:block;
+ font-size:14px;
+ font-weight:700;
+ margin:15px 0 8px;
+}
+
+input[type=text]{
+ width:100%;
+ padding:13px;
+ border:1px solid #cbd5e1;
+ border-radius:8px;
+}
+
+.btn{
+ border:0;
+ border-radius:8px;
+ padding:12px 17px;
+ background:var(--blue);
+ color:white;
+ font-size:14px;
+ font-weight:700;
+}
+
+.btn.secondary{
+ background:#e2e8f0;
+ color:#172033;
+}
+
+.btn.success{background:var(--green)}
+.btn.danger{background:var(--red)}
+.btn.review{background:var(--purple)}
+
+.notice{
+ background:#eff6ff;
+ border:1px solid #bfdbfe;
+ border-radius:9px;
+ padding:15px;
+ margin:15px 0;
+ font-size:14px;
+ line-height:1.7;
+}
+
+.error{
+ color:#b91c1c;
+ font-size:14px;
+ white-space:pre-wrap;
+}
+
+.countdown{
+ font-size:36px;
+ font-weight:800;
+ text-align:center;
+ color:var(--blue);
+ margin:20px 0;
+ font-variant-numeric:tabular-nums;
+}
+
+.info-grid{
+ display:grid;
+ grid-template-columns:repeat(2,1fr);
+ gap:12px;
+ margin:20px 0;
+}
+
+.info-item{
+ background:#f8fafc;
+ border:1px solid var(--border);
+ padding:15px;
+ border-radius:9px;
+}
+
+.info-item span{
+ display:block;
+ color:var(--muted);
+ font-size:12px;
+ margin-bottom:7px;
+}
+
+.info-item strong{
+ font-size:18px;
+}
+
+/* EXAMINATION WORKSPACE */
+
+.exam-workspace{
+ position:fixed;
+ top:105px;
+ bottom:0;
+ left:0;
+ right:0;
+ display:flex;
+ flex-direction:column;
+}
+
+.exam-toolbar{
+ background:white;
+ border-bottom:1px solid var(--border);
+ padding:13px 20px;
+ display:flex;
+ justify-content:space-between;
+ gap:10px;
+ font-size:13px;
+ font-weight:700;
+}
+
+.exam-layout{
+ flex:1;
+ min-height:0;
+ display:grid;
+ grid-template-columns:minmax(0,1fr) 115px 290px;
+ gap:0;
+}
+
+.question-panel{
+ overflow-y:auto;
+ min-height:0;
+ background:white;
+ padding:28px;
+ border-right:1px solid var(--border);
+}
+
+.question-number{
+ color:var(--blue);
+ font-weight:700;
+ font-size:15px;
+ margin-bottom:22px;
+}
+
+.question-text{
+ font-size:21px;
+ line-height:1.8;
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
+ margin-bottom:25px;
+}
+
+.option{
+ display:flex;
+ align-items:flex-start;
+ gap:13px;
+ padding:16px;
+ border:1px solid var(--border);
+ border-radius:9px;
+ margin-bottom:13px;
+ line-height:1.7;
+ font-size:17px;
+ cursor:pointer;
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
+}
+
+.option.selected{
+ background:#ecfdf5;
+ border:2px solid var(--green);
+ padding:15px;
+}
+
+.option-letter{
+ width:32px;
+ height:32px;
+ border-radius:50%;
+ background:#e2e8f0;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ flex-shrink:0;
+ font-weight:700;
+}
+
+.option.selected .option-letter{
+ background:var(--green);
+ color:white;
+}
+
+/* FIXED ANSWER COLUMN */
+
+.answer-panel{
+ background:#f8fafc;
+ padding:15px 10px;
+ border-right:1px solid var(--border);
+ overflow-y:auto;
+ text-align:center;
+}
+
+.answer-heading{
+ font-size:13px;
+ font-weight:700;
+ margin-bottom:20px;
+}
+
+.answer-button{
+ display:block;
+ width:65px;
+ height:55px;
+ margin:12px auto;
+ border:1px solid #cbd5e1;
+ border-radius:9px;
+ background:white;
+ font-size:21px;
+ font-weight:750;
+}
+
+.answer-button.selected{
+ background:var(--green);
+ color:white;
+ border-color:var(--green);
+}
+
+/* RIGHT SIDE QUESTION PALETTE */
+
+.palette-panel{
+ display:flex;
+ flex-direction:column;
+ background:#f8fafc;
+ min-height:0;
+}
+
+.palette-heading{
+ padding:15px;
+ background:white;
+ border-bottom:1px solid var(--border);
+}
+
+.palette-heading h3{
+ font-size:16px;
+ margin:0 0 10px;
+}
+
+.palette-summary{
+ font-size:12px;
+ line-height:1.8;
+ color:var(--muted);
+}
+
+.palette-scroll{
+ flex:1;
+ min-height:0;
+ overflow-y:auto;
+ padding:15px;
+}
+
+.palette-grid{
+ display:grid;
+ grid-template-columns:repeat(5,minmax(0,1fr));
+ gap:8px;
+}
+
+.palette-button{
+ aspect-ratio:1;
+ border:1px solid #cbd5e1;
+ border-radius:7px;
+ background:#e2e8f0;
+ color:#334155;
+ font-size:13px;
+ font-weight:700;
+ position:relative;
+}
+
+.palette-button.answered{
+ background:var(--green);
+ color:white;
+ border-color:var(--green);
+}
+
+.palette-button.visited{
+ background:var(--red);
+ color:white;
+ border-color:var(--red);
+}
+
+.palette-button.reviewed{
+ background:var(--purple);
+ color:white;
+ border-color:var(--purple);
+}
+
+.palette-button.reviewed.answered::after{
+ content:"✓";
+ position:absolute;
+ right:2px;
+ bottom:0;
+ color:white;
+ font-size:10px;
+}
+
+.palette-button.current{
+ outline:3px solid var(--blue);
+ outline-offset:2px;
+}
+
+.legend{
+ padding:12px 15px;
+ border-top:1px solid var(--border);
+ background:white;
+ font-size:11px;
+ line-height:1.8;
+}
+
+.legend-item{
+ display:flex;
+ align-items:center;
+ gap:7px;
+}
+
+.dot{
+ display:inline-block;
+ width:12px;
+ height:12px;
+ border-radius:3px;
+}
+
+.exam-footer{
+ background:white;
+ border-top:1px solid var(--border);
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:10px;
+ padding:13px 20px;
+ flex-wrap:wrap;
+}
+
+.footer-group{
+ display:flex;
+ gap:8px;
+ flex-wrap:wrap;
+}
+
+.save-status{
+ font-size:11px;
+ color:var(--muted);
+}
+
+.modal{
+ position:fixed;
+ inset:0;
+ background:#0f172a99;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ z-index:300;
+ padding:20px;
+}
+
+.modal-content{
+ width:100%;
+ max-width:480px;
+ max-height:90vh;
+ overflow:auto;
+ background:white;
+ padding:25px;
+ border-radius:14px;
+}
+
+.result-score{
+ text-align:center;
+ padding:25px;
+ background:#eff6ff;
+ border-radius:12px;
+ margin:20px 0;
+}
+
+.result-score strong{
+ display:block;
+ font-size:44px;
+ color:var(--blue);
+ margin:10px 0;
+}
+
+.result-grid{
+ display:grid;
+ grid-template-columns:repeat(3,1fr);
+ gap:12px;
+}
+
+.result-item{
+ border:1px solid var(--border);
+ border-radius:9px;
+ padding:17px;
+ text-align:center;
+}
+
+.result-item strong{
+ display:block;
+ font-size:25px;
+ margin-top:9px;
+}
+
+.actions{
+ display:flex;
+ flex-wrap:wrap;
+ gap:10px;
+ margin-top:20px;
+}
+
+@media(max-width:900px){
+
+ header{
+  padding:10px;
+  gap:8px;
+ }
+
+ .school-name{font-size:16px}
+ .test-name{font-size:13px}
+
+ .exam-layout{
+  grid-template-columns:minmax(0,1fr) 85px 220px;
+ }
+
+ .question-panel{padding:18px}
+ .question-text{font-size:18px}
+ .option{font-size:15px}
+ .answer-button{width:48px;height:48px}
+
+ .palette-grid{
+  grid-template-columns:repeat(4,minmax(0,1fr));
+ }
+}
+
+@media(max-width:600px){
+
+ header{
+  height:135px;
+  grid-template-columns:1fr 1fr;
+ }
+
+ .header-center{
+  grid-column:1/-1;
+  grid-row:1;
+ }
+
+ .school-logo{width:38px;height:38px}
+ .school-name{font-size:14px}
+ .test-name{font-size:12px}
+ .standard{font-size:10px}
+
+ .header-left{font-size:11px}
+ .header-right{font-size:11px}
+ .timer{font-size:21px}
+
+ .page{margin-top:150px}
+ .card{padding:17px}
+
+ .exam-workspace{top:135px}
+
+ .exam-toolbar{
+  padding:8px;
+  font-size:11px;
+ }
+
+ .exam-layout{
+  grid-template-columns:minmax(0,1fr) 65px;
+  grid-template-rows:minmax(0,1fr) 150px;
+ }
+
+ .question-panel{padding:12px}
+ .question-text{font-size:17px}
+
+ .answer-panel{padding:8px 4px}
+ .answer-button{width:43px;height:43px}
+ .answer-heading{font-size:11px}
+
+ .palette-panel{
+  grid-column:1/-1;
+  border-top:1px solid var(--border);
+ }
+
+ .palette-heading{padding:6px 10px}
+ .palette-heading h3{font-size:12px;margin:0}
+ .palette-summary{font-size:10px}
+ .palette-scroll{padding:8px}
+ .palette-grid{grid-template-columns:repeat(10,1fr)}
+ .legend{display:none}
+
+ .exam-footer{padding:7px;gap:5px}
+ .footer-group{gap:5px}
+ .btn{padding:9px;font-size:11px}
+ .result-grid{grid-template-columns:repeat(2,1fr)}
+}
+
+@media print{
+ header,.actions,.modal{display:none!important}
+ .page{margin:0;padding:0}
+ body{background:white}
+ .card{box-shadow:none}
+}
+/* V2: independently scrolling examination regions */
+.question-panel{display:flex;flex-direction:column;overflow:hidden;min-width:0;gap:12px}
+.question-number{flex:none;margin:0}
+.question-text{flex:0 1 auto;min-height:0;max-height:65%;overflow-y:auto;margin:0;overscroll-behavior:contain}
+#questionOptions{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 8px 2px 0}
+.options-heading{flex:none;font-size:13px;font-weight:700;border-top:1px solid var(--border);padding-top:9px}
+.palette-scroll{overscroll-behavior:contain;overflow-anchor:none}
+.answer-panel{display:flex;flex-direction:column;align-items:center;overflow:hidden;min-height:0;gap:8px}
+.answer-heading{margin:0;flex:none}
+.answer-button{margin:0;flex:0 1 55px;min-height:0;max-height:55px}
+.fullscreen-button{background:transparent;color:white;border:1px solid #94a3b8;border-radius:5px;padding:3px 8px;font-size:11px}
+.header-right .timer{line-height:1.1}
+@media(max-height:650px){.question-panel{padding:10px;gap:6px}.question-text{font-size:17px;line-height:1.5;max-height:55%}.answer-panel{gap:4px;padding:6px}.answer-button{flex-basis:40px}.legend{padding:4px 10px;line-height:1.4}.exam-footer{padding:6px}.exam-toolbar{padding:6px}}
+@media(max-width:600px){.question-panel{gap:6px}.question-text{max-height:55%;line-height:1.5}.answer-button{flex-basis:43px}.exam-layout{grid-template-rows:minmax(0,1fr) min(120px,22dvh)}.palette-grid{grid-template-columns:repeat(8,minmax(0,1fr))}.header-right{line-height:1.15}}
+
+/* V3: options grow with their content, independently of the answer palette. */
+#questionOptions .option {height:auto; min-height:0; flex:0 0 auto; align-items:flex-start;}
+#questionOptions .option > span:last-child {min-width:0; overflow-wrap:anywhere; white-space:pre-wrap;}
+#questionOptions {display:block;}
+</style>
+</head>
+
+<body>
+
+<header>
+
+ <div class="header-left">
+  <div id="headerDate">Loading date...</div>
+  <div id="headerTime">Loading time...</div>
+  <div id="headerSchedule"></div>
+ </div>
+
+ <div class="header-center">
+  <img id="schoolLogo" class="school-logo"
+  alt="School logo" hidden>
+
+  <div>
+   <div id="schoolName" class="school-name">
+    Online Examination
+   </div>
+
+   <div id="testName" class="test-name"></div>
+   <div id="standard" class="standard"></div>
+  </div>
+ </div>
+
+ <div class="header-right">
+  <div id="headerStudent"></div>
+  <div id="headerStudentId"></div>
+  <div id="timer" class="timer">--:--:--</div>
+   <button id="fullscreenButton" class="fullscreen-button" type="button" onclick="toggleFullscreen()" hidden>Full screen</button>
+ </div>
+
+</header>
+
+<!-- LOADING -->
+
+<section id="loadingPage" class="page">
+ <div class="card">
+  <h2>Loading Examination...</h2>
+  <p>Please wait.</p>
+  <p id="loadingError" class="error"></p>
+  <button id="retryButton" class="btn"
+  onclick="location.reload()" hidden>Retry</button>
+ </div>
+</section>
+
+<!-- REGISTRATION -->
+
+<section id="registrationPage" class="page" hidden>
+
+ <div class="card">
+
+  <h1>Student Registration</h1>
+
+  <div id="registrationInfo" class="info-grid"></div>
+
+  <form id="registrationForm">
+
+   <label>Student Name</label>
+   <input id="studentName" type="text"
+   required maxlength="150" autocomplete="off">
+
+   <label>Student ID / Roll Number</label>
+   <input id="studentId" type="text"
+   required maxlength="100" autocomplete="off">
+
+   <div class="notice">
+    Enter your correct name and school-issued student ID.
+    Only one examination session is permitted per student ID.
+   </div>
+
+   <button class="btn" type="submit">
+    Continue to Instructions
+   </button>
+
+  </form>
+
+ </div>
+
+</section>
+
+<!-- INSTRUCTIONS -->
+
+<section id="instructionsPage" class="page" hidden>
+
+ <div class="card">
+
+  <h1>Examination Instructions</h1>
+
+  <div id="instructionInfo" class="info-grid"></div>
+
+  <ol style="line-height:1.9;padding-left:23px">
+
+   <li>Read each question carefully before answering.</li>
+
+   <li>Select one answer from A, B, C or D.</li>
+
+   <li>Use the question palette to navigate between questions.</li>
+
+   <li>Use Clear Response to remove your selected answer.</li>
+
+   <li>Mark for Review allows you to revisit a question later.</li>
+
+   <li>Answers are saved automatically while connected to the server.</li>
+
+   <li>Late entry does not extend the scheduled examination deadline.</li>
+
+   <li>Answers received after the deadline will not be accepted.</li>
+
+   <li>Do not use another student's ID or share your session.</li>
+
+   <li>Once submitted, your examination cannot be changed.</li>
+    <li>Full screen will be requested when you start. If you exit, you can return using the topbar button. The timer continues in normal mode.</li>
+
+  </ol>
+
+  <div id="waitingNotice" class="notice" hidden>
+   Examination starts in:
+   <div id="startCountdown" class="countdown"></div>
+  </div>
+
+  <p id="instructionError" class="error"></p>
+
+  <label style="display:flex;gap:10px;align-items:center">
+   <input id="agree" type="checkbox"
+   onchange="updateStartButton()">
+
+   I have read and understood the instructions.
+  </label>
+
+  <div class="actions">
+
+   <button id="startButton" class="btn success"
+   onclick="startExam()" disabled>
+
+    Start Examination
+
+   </button>
+
+   <button class="btn secondary"
+   onclick="showPage('registrationPage')">
+
+    Back
+
+   </button>
+
+  </div>
+
+ </div>
+
+</section>
+
+<!-- EXAMINATION -->
+
+<section id="examPage" class="exam-workspace" hidden>
+
+ <div class="exam-toolbar">
+  <span id="questionPosition"></span>
+  <span id="markingScheme"></span>
+  <span id="saveStatus" class="save-status"></span>
+ </div>
+
+ <div class="exam-layout">
+
+  <!-- LARGE QUESTION AREA -->
+
+  <div id="questionPanel" class="question-panel">
+
+   <div id="questionNumber" class="question-number"></div>
+
+   <div id="questionText" class="question-text" tabindex="0" aria-label="Question and statements"></div>
+
+   <div class="options-heading">Options</div>
+    <div id="questionOptions" tabindex="0" aria-label="Answer options"></div>
+
+  </div>
+
+  <!-- SEPARATE ANSWER COLUMN -->
+
+  <aside class="answer-panel">
+
+   <div class="answer-heading">Select Answer</div>
+
+   <button class="answer-button"
+   data-letter="A" onclick="selectAnswer('A')">A</button>
+
+   <button class="answer-button"
+   data-letter="B" onclick="selectAnswer('B')">B</button>
+
+   <button class="answer-button"
+   data-letter="C" onclick="selectAnswer('C')">C</button>
+
+   <button class="answer-button"
+   data-letter="D" onclick="selectAnswer('D')">D</button>
+
+  </aside>
+
+  <!-- RIGHT QUESTION PALETTE -->
+
+  <aside class="palette-panel">
+
+   <div class="palette-heading">
+    <h3>Question Palette</h3>
+    <div id="paletteSummary" class="palette-summary"></div>
+   </div>
+
+   <div class="palette-scroll">
+    <div id="palette" class="palette-grid"></div>
+   </div>
+
+   <div class="legend">
+
+    <div class="legend-item">
+     <span class="dot" style="background:#15803d"></span>
+     Answered
+    </div>
+
+    <div class="legend-item">
+     <span class="dot" style="background:#dc2626"></span>
+     Visited but unanswered
+    </div>
+
+    <div class="legend-item">
+     <span class="dot" style="background:#e2e8f0"></span>
+     Not visited
+    </div>
+
+    <div class="legend-item">
+     <span class="dot" style="background:#7c3aed"></span>
+     Marked for review
+    </div>
+
+    <div class="legend-item">
+     <span class="dot"
+     style="border:2px solid #2563eb"></span>
+     Current question
+    </div>
+
+   </div>
+
+  </aside>
+
+ </div>
+
+ <footer class="exam-footer">
+
+  <div class="footer-group">
+
+   <button id="previousButton" class="btn secondary"
+   onclick="goToQuestion(current-1)">Previous</button>
+
+   <button class="btn secondary"
+   onclick="clearAnswer()">Clear Response</button>
+
+  </div>
+
+  <div class="footer-group">
+
+   <button id="reviewButton" class="btn review"
+   onclick="toggleReview()">Mark for Review</button>
+
+   <button id="nextButton" class="btn"
+   onclick="goToQuestion(current+1)">Save &amp; Next</button>
+
+   <button class="btn success"
+   onclick="confirmSubmission()">Submit Exam</button>
+
+  </div>
+
+ </footer>
+
+</section>
+
+<!-- SUBMISSION CONFIRMATION -->
+
+<div id="submitModal" class="modal" hidden>
+
+ <div class="modal-content">
+
+  <h2>Confirm Examination Submission</h2>
+
+  <p>Do you really want to submit your examination?</p>
+
+  <div id="submitSummary" class="info-grid"></div>
+
+  <div class="notice">
+   You cannot change your answers after submission.
+  </div>
+
+  <div class="actions">
+
+   <button class="btn secondary"
+   onclick="$('submitModal').hidden=true">
+
+    Continue Examination
+
+   </button>
+
+   <button id="confirmSubmitButton" class="btn success"
+   onclick="submitExam()">
+
+    Yes, Submit
+
+   </button>
+
+  </div>
+
+ </div>
+
+</div>
+
+<div id="fullscreenModal" class="modal" style="z-index:310" role="dialog" aria-modal="true" aria-labelledby="fullscreenTitle" hidden>
+ <div class="modal-content">
+  <h2 id="fullscreenTitle">Do you want to exit full screen?</h2>
+  <p>Your examination timer will continue running in either mode.</p>
+  <p id="fullscreenError" class="error" role="status"></p>
+  <div class="actions">
+   <button class="btn secondary" onclick="dismissFullscreen()">Continue in normal mode</button>
+   <button class="btn" onclick="enterFullscreen(true)">Return to full screen</button>
+  </div>
+ </div>
+</div>
+<!-- FINISH PAGE -->
+
+<section id="finishPage" class="page" hidden>
+
+ <div class="card">
+
+  <h1 style="color:#15803d">Examination Completed</h1>
+
+  <p id="finishStudent"></p>
+
+  <div class="result-score">
+   Final Score
+   <strong id="finalScore">0</strong>
+   <div id="finalPercentage"></div>
+  </div>
+
+  <div id="resultGrid" class="result-grid"></div>
+
+  <div id="finishMessage" class="notice">
+   Your examination has been submitted successfully.
+  </div>
+
+  <div class="actions">
+   <button class="btn" onclick="window.print()">
+    Print / Save Result
+   </button>
+  </div>
+
+ </div>
+
+</section>
+
+<!-- CLOSED PAGE -->
+
+<section id="closedPage" class="page" hidden>
+ <div class="card">
+  <h1>Examination Closed</h1>
+  <p id="closedMessage">
+   The permitted examination time has ended.
+  </p>
+  <p>Please contact your school administrator if required.</p>
+ </div>
+</section>
+
+<script>
+"use strict";
+
+const $=id=>document.getElementById(id);
+
+const params=new URLSearchParams(location.search);
+
+const schoolCode=(params.get("school")||"").trim();
+const testSlug=(params.get("test")||"").trim();
+
+const candidateAuth=window.supabase.createClient(window.APP_CONFIG.SUPABASE_URL,window.APP_CONFIG.SUPABASE_ANON_KEY,{auth:{storageKey:'v3-candidate-auth'}});
+const verifiedMode=params.get('verified')==='1';
+const storageKey= "exam-session:"+schoolCode+":"+testSlug+(verifiedMode?":verified":"");
+
+const apiUrl=
+ window.APP_CONFIG.SUPABASE_URL.replace(/\/$/,"")+
+ "/functions/v1/student-exam";
+
+const apiKey=window.APP_CONFIG.SUPABASE_ANON_KEY;
+
+let school={};
+let test={};
+
+let examStatus="";
+let scheduledEnd=null;
+
+let studentName="";
+let studentId="";
+
+let token="";
+let questions=[];
+let answers={};
+
+let visited=new Set();
+let reviewed=new Set();
+
+let current=0;
+let deadline=0;
+
+let serverOffset=0;
+let finished=false;
+let submitting=false;
+let starting=false;
+
+let dirty=false;
+let revision=0;
+
+let saveTimer=null;
+let saveQueue=Promise.resolve();
+
+let autoSubmitAt=0;
+let lastSync=0;
+let syncing=false;
+
+function esc(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
+ }[c]));
+}
+
+function now(){
+ return Date.now()+serverOffset;
+}
+
+function syncClock(value){
+ if(!value)return;
+
+ const serverTime=Date.parse(value);
+
+ if(Number.isFinite(serverTime)){
+  serverOffset=serverTime-Date.now();
+ }
+}
+
+function formatDuration(ms){
+
+ const seconds=Math.max(0,Math.ceil(ms/1000));
+
+ const h=Math.floor(seconds/3600);
+ const m=Math.floor((seconds%3600)/60);
+ const s=seconds%60;
+
+ return [h,m,s].map(n=>
+  String(n).padStart(2,"0")
+ ).join(":");
+
+}
+
+function formatIST(value){
+
+ if(!value)return "Not scheduled";
+
+ return new Date(value).toLocaleString("en-IN",{
+  timeZone:"Asia/Kolkata",
+  dateStyle:"medium",
+  timeStyle:"short"
+ })+" IST";
+
+}
+
+function showPage(id){
+
+ [
+  "loadingPage",
+  "registrationPage",
+  "instructionsPage",
+  "examPage",
+  "finishPage",
+  "closedPage"
+ ].forEach(page=>{
+  $(page).hidden=page!==id;
+ });
+
+}
+
+async function api(action,payload={}){
+
+ const controller=new AbortController();
+
+ const timeout=setTimeout(()=>{
+  controller.abort();
+ },15000);
+
+ try{
+
+  const {data:{session}}=await candidateAuth.auth.getSession();
+  const response=await fetch(apiUrl,{
+
+   method:"POST",
+
+   headers:{
+    "Content-Type":"application/json",
+    "apikey":apiKey,
+    ...(session?{Authorization:"Bearer "+session.access_token}:{})
+   },
+
+   body:JSON.stringify({
+    action,
+    ...payload
+   }),
+
+   signal:controller.signal
+
+  });
+
+  const data=await response.json();
+
+  if(!response.ok||data.error||data.success===false){
+
+   throw new Error(
+    data.error||
+    data.message||
+    "Unable to complete examination request."
+   );
+
+  }
+
+  syncClock(data.server_time);
+
+  return data;
+
+ }finally{
+
+  clearTimeout(timeout);
+
+ }
+
+}
+
+function applyDetails(data){
+
+ if(data.school)school={...school,...data.school};
+
+ if(data.test)test={...test,...data.test};
+
+ if(data.exam_status)examStatus=data.exam_status;
+
+ if(data.scheduled_end!==undefined){
+  scheduledEnd=data.scheduled_end;
+ }
+
+ $("schoolName").textContent=school.name||"Online Examination";
+
+ $("testName").textContent=test.title||"";
+
+ $("standard").textContent=
+  test.standard||test.school_standard
+  ?"Standard: "+(test.standard||test.school_standard)
+  :"";
+
+ const logo=$("schoolLogo");
+
+ if(school.logo_url&&/^https:\/\//i.test(school.logo_url)){
+
+  logo.src=school.logo_url;
+  logo.hidden=false;
+
+  logo.onerror=()=>logo.hidden=true;
+
+ }else{
+
+  logo.hidden=true;
+
+ }
+
+ $("headerSchedule").textContent=
+  test.start_at?"Starts: "+formatIST(test.start_at):"";
+
+ updateHeaderStudent();
+
+}
+
+function updateHeaderStudent(){
+
+ $("headerStudent").textContent=studentName;
+
+ $("headerStudentId").textContent=
+  studentId?"ID: "+studentId:"";
+
+}
+
+function readLocal(){
+
+ try{
+  return JSON.parse(
+   localStorage.getItem(storageKey)||"null"
+  );
+ }catch{
+  return null;
+ }
+
+}
+
+function persist(){
+
+ if(!token)return;
+
+ try{
+
+  localStorage.setItem(storageKey,JSON.stringify({
+
+   token,
+   answers,
+   visited:[...visited],
+   reviewed:[...reviewed],
+   current,
+   dirty
+
+  }));
+
+ }catch{
+
+  $("saveStatus").textContent=
+   "Browser storage unavailable";
+
+ }
+
+}
+
+function infoHTML(items){
+
+ return items.map(([label,value])=>`
+
+  <div class="info-item">
+
+   <span>${esc(label)}</span>
+
+   <strong>${esc(value)}</strong>
+
+  </div>
+
+ `).join("");
+
+}
+
+function renderInfo(){
+
+ const items=[
+
+  ["Examination",test.title||"—"],
+
+  ["Standard",test.standard||test.school_standard||"—"],
+
+  ["Duration",(test.minutes||0)+" minutes"],
+
+  ["Total Questions",test.total_questions??"—"],
+
+  ["Marks per Question",test.marks??1],
+
+  ["Negative Marks",test.negative??0],
+
+  ["Scheduled Start",formatIST(test.start_at)],
+
+  ["Scheduled End",formatIST(scheduledEnd)]
+
+ ];
+
+ $("registrationInfo").innerHTML=infoHTML(items);
+
+ $("instructionInfo").innerHTML=infoHTML(items);
+ let custom=$("v3Registration");if(!custom){custom=document.createElement("div");custom.id="v3Registration";$("studentId").after(custom);}
+ const fields=test.custom_fields||[];if(custom.dataset.schema!==JSON.stringify(fields)){custom.replaceChildren();custom.dataset.schema=JSON.stringify(fields);for(const f of fields){const label=document.createElement("label");label.textContent=f.label+(f.required?" *":"");const input=document.createElement(f.type==="dropdown"?"select":"input");input.dataset.fieldKey=f.key;input.required=!!f.required;input.style.cssText="display:block;width:100%;padding:10px;margin:6px 0 12px";if(f.type==="dropdown"){for(const value of ["",...f.choices]){const option=document.createElement("option");option.value=value;option.textContent=value||"Select";input.append(option);}}else{input.type=f.type==="number"?"number":"text";input.maxLength=500;if(f.type==="number")input.step="any";}label.append(input);custom.append(label);}}
+ let instructions=$("v3Instructions");if(!instructions){instructions=document.createElement("div");instructions.id="v3Instructions";instructions.style.whiteSpace="pre-wrap";$("instructionInfo").after(instructions);}
+ instructions.textContent=[test.instruction_language!=="tamil"?test.instructions_en:"",test.instruction_language!=="english"?test.instructions_ta:""].filter(Boolean).join("\n\n");
+
+
+}
+
+async function init(){
+
+ try{
+
+  if(!schoolCode||!testSlug){
+   throw new Error("Invalid examination link.");
+  }
+
+  const saved=readLocal();
+
+  if(saved?.token){
+
+   token=saved.token;
+
+   const resumed=await api("resume",{token});
+
+   applyDetails(resumed);
+
+   visited=new Set(saved.visited||[]);
+   reviewed=new Set(saved.reviewed||[]);
+
+   if(resumed.finished||resumed.result){
+
+    showResult(resumed.result);
+
+    return;
+
+   }
+
+   loadSession(resumed,saved);
+
+   return;
+
+  }
+
+  const details=await api("details",{
+
+   school_code:schoolCode,
+
+   test_slug:testSlug
+
+  });
+
+  applyDetails(details);
+  if(details.candidate){
+    $("studentName").value=details.candidate.name;
+    $("studentId").value=details.candidate.student_id;
+    $("studentName").readOnly=true; $("studentId").readOnly=true;
+  }
+  renderInfo();
+
+  if(examStatus==="closed"){
+
+   showPage("closedPage");
+
+   return;
+
+  }
+
+  showPage("registrationPage");
+
+ }catch(error){
+
+  showPage("loadingPage");
+
+  $("loadingError").textContent=error.message;
+
+  $("retryButton").hidden=false;
+
+ }
+
+}
+
+$("registrationForm").addEventListener("submit",event=>{
+
+ event.preventDefault();
+
+ studentName=$("studentName").value.trim();
+
+ studentId=$("studentId").value.trim();
+
+ if(!studentName||!studentId){
+
+  alert("Enter your name and student ID.");
+
+  return;
+
+ }
+
+ updateHeaderStudent();
+
+ $("agree").checked=false;
+
+ $("instructionError").textContent="";
+
+ showPage("instructionsPage");
+
+ updateStartButton();
+
+});
+
+function updateStartButton(){
+
+ const waiting=
+  test.start_at&&now()<Date.parse(test.start_at);
+
+ const closed=
+  examStatus==="closed"||
+  (scheduledEnd&&now()>=Date.parse(scheduledEnd));
+
+ $("waitingNotice").hidden=!waiting;
+
+ $("startButton").disabled=
+  !$("agree").checked||waiting||closed||starting;
+
+ if(waiting){
+
+  $("startCountdown").textContent=
+   formatDuration(Date.parse(test.start_at)-now());
+
+ }
+
+ if(closed&&!token){
+
+  showPage("closedPage");
+
+ }
+
+}
+
+let fullscreenWasActive=false;
+let fullscreenRequest=null;
+function examVisible(){return !$('examPage').hidden&&!finished;}
+function dismissFullscreen(){ $('fullscreenModal').hidden=true; }
+function updateFullscreenButton(){
+ $('fullscreenButton').hidden=!examVisible();
+ $('fullscreenButton').textContent=document.fullscreenElement?'Exit full screen':'Full screen';
+}
+function enterFullscreen(fromDialog=false){
+ if(fullscreenRequest)return fullscreenRequest;
+ if(document.fullscreenElement){dismissFullscreen();return Promise.resolve(true);}
+ // Call requestFullscreen synchronously inside the student's click gesture.
+ let request;
+ try{
+  if(!document.documentElement.requestFullscreen)throw new Error('Full screen is not supported by this browser.');
+  request=document.documentElement.requestFullscreen();
+ }catch(error){request=Promise.reject(error);}
+ fullscreenRequest=Promise.resolve(request).then(()=>{
+  dismissFullscreen();return true;
+ }).catch(()=>{
+  const message='Full screen is unavailable. You can continue in normal mode.';
+  if(fromDialog)$('fullscreenError').textContent=message;
+  else if(examVisible())$('saveStatus').textContent=message;
+  return false;
+ }).finally(()=>{fullscreenRequest=null;updateFullscreenButton();});
+ return fullscreenRequest;
+}
+async function leaveFullscreen(){
+ if(fullscreenRequest)await fullscreenRequest;
+ if(document.fullscreenElement&&document.exitFullscreen){
+  try{await document.exitFullscreen();}catch{}
+ }
+}
+function toggleFullscreen(){
+ if(!examVisible())return;
+ if(document.fullscreenElement)leaveFullscreen();
+ else enterFullscreen();
+}
+document.addEventListener('fullscreenchange',()=>{
+ const active=Boolean(document.fullscreenElement);
+ if(fullscreenWasActive&&!active&&examVisible()&&!submitting&&now()<deadline){
+  $('fullscreenError').textContent='';
+  $('fullscreenModal').hidden=false;
+ }
+ fullscreenWasActive=active;
+ updateFullscreenButton();
+});
+async function startExam(){
+
+ if(starting||!$("agree").checked)return;
+
+ if($('startButton').disabled)return;
+ starting=true;
+ enterFullscreen();
+
+ updateStartButton();
+
+ $("instructionError").textContent="";
+
+ try{
+
+  const data=await api("start",{
+
+   school_code:schoolCode,
+
+   test_slug:testSlug,
+
+   student_name:studentName,
+
+   student_id:studentId,
+   custom_responses:Object.fromEntries(Array.from(document.querySelectorAll("#v3Registration [data-field-key]")).map(el=>[el.dataset.fieldKey,el.value.trim()]))
+
+  });
+
+  token=data.token;
+
+  if(!token){
+
+   throw new Error("Examination session token missing.");
+
+  }
+
+  visited=new Set();
+  reviewed=new Set();
+
+  loadSession(data);
+
+ }catch(error){
+
+  $("instructionError").textContent=error.message;
+  leaveFullscreen();
+
+ }finally{
+
+  starting=false;
+
+  updateStartButton();
+
+ }
+
+}
+
+function loadSession(data,saved=null){
+
+ applyDetails(data);
+
+ token=data.token||token;
+
+ studentName=data.student_name||studentName;
+
+ studentId=data.student_id||studentId;
+
+ questions=Array.isArray(data.questions)
+  ?data.questions:[];
+
+ deadline=Date.parse(data.deadline_at);
+
+ if(!questions.length||!Number.isFinite(deadline)){
+
+  throw new Error("Invalid examination session data.");
+
+ }
+
+ answers={...(data.answers||{})};
+
+ if(saved){
+
+  visited=new Set(saved.visited||[]);
+
+  reviewed=new Set(saved.reviewed||[]);
+
+  if(saved.dirty!==false&&now()<deadline){
+
+   answers={...answers,...(saved.answers||{})};
+
+   // Preserve locally cleared answers.
+
+   if(saved.answers){
+
+    for(const id of Object.keys(answers)){
+
+     if(!Object.hasOwn(saved.answers,id)){
+
+      delete answers[id];
+
+     }
+
+    }
+
+   }
+
+   dirty=true;
+
+  }
+
+  current=Math.max(
+   0,
+   Math.min(
+    questions.length-1,
+    Number(saved.current)||0
+   )
+  );
+
+ }else{
+
+  current=0;
+  dirty=false;
+
+ }
+
+ for(const id of Object.keys(answers)){
+  visited.add(id);
+ }
+
+ finished=false;
+
+ updateHeaderStudent();
+
+ $("markingScheme").textContent=
+  "+"+(test.marks??1)+
+  " / −"+(test.negative??0)+" marks";
+
+ showPage("examPage");
+ updateFullscreenButton();
+
+ renderQuestion();
+
+ persist();
+
+ if(dirty)queueSave();
+
+}
+
+function getOptions(question){
+
+ const raw=question.options;
+
+ if(Array.isArray(raw)){
+
+  return raw.map(item=>{
+
+   if(typeof item==="object"&&item!==null){
+
+    return String(
+     item.text??item.value??item.option??""
+    );
+
+   }
+
+   return String(item??"");
+
+  });
+
+ }
+
+ if(raw&&typeof raw==="object"){
+
+  return ["A","B","C","D"].map(letter=>
+   String(raw[letter]??raw[letter.toLowerCase()]??"")
+  );
+
+ }
+
+ return [];
+
+}
+
+function renderQuestion(){
+
+ const q=questions[current];
+
+ if(!q)return;
+
+ visited.add(String(q.id));
+
+ $("questionPosition").textContent=
+  "Question "+(current+1)+" of "+questions.length;
+
+ $("questionNumber").textContent=
+  "Question "+(q.question_no??current+1);
+
+ $("questionText").textContent=q.question;
+
+ const options=getOptions(q);
+
+ const letters=["A","B","C","D"];
+
+ $("questionOptions").innerHTML=letters.map((letter,i)=>`
+
+  <div class="option
+   ${answers[q.id]===letter?"selected":""}"
+   role="button"
+   tabindex="0"
+   data-option="${letter}">
+
+   <span class="option-letter">${letter}</span>
+
+   <span>${esc(options[i]??"")}</span>
+
+  </div>
+
+ `).join("");
+
+ document.querySelectorAll("[data-option]").forEach(el=>{
+
+  el.addEventListener("click",()=>{
+
+   selectAnswer(el.dataset.option);
+
+  });
+
+  el.addEventListener("keydown",event=>{
+
+   if(event.key==="Enter"||event.key===" "){
+
+    event.preventDefault();
+
+    selectAnswer(el.dataset.option);
+
+   }
+
+  });
+
+ });
+
+ renderAnswerSelection();
+
+ renderPalette();
+
+ $("previousButton").disabled=current===0;
+
+ $("nextButton").disabled=current===questions.length-1;
+
+ $("reviewButton").textContent=
+  reviewed.has(String(q.id))
+  ?"Remove Review Mark"
+  :"Mark for Review";
+
+ persist();
+
+}
+
+function renderAnswerSelection(){
+
+ const q=questions[current];
+
+ if(!q)return;
+
+ const selected=answers[q.id];
+
+ document.querySelectorAll(".answer-button").forEach(btn=>{
+
+  btn.classList.toggle(
+   "selected",
+   btn.dataset.letter===selected
+  );
+
+ });
+
+ document.querySelectorAll("[data-option]").forEach(el=>{
+
+  el.classList.toggle(
+   "selected",
+   el.dataset.option===selected
+  );
+
+ });
+
+}
+
+function stats(){
+
+ const ids=questions.map(q=>String(q.id));
+
+ const attempted=ids.filter(id=>
+  ["A","B","C","D"].includes(answers[id])
+ ).length;
+
+ const visitedCount=ids.filter(id=>
+  visited.has(id)
+ ).length;
+
+ const reviewCount=ids.filter(id=>
+  reviewed.has(id)
+ ).length;
+
+ return {
+
+  total:questions.length,
+
+  attempted,
+
+  unattempted:questions.length-attempted,
+
+  visited:visitedCount,
+
+  notVisited:questions.length-visitedCount,
+
+  reviewed:reviewCount
+
+ };
+
+}
+
+function renderPalette(){
+ const scroll=$('palette').parentElement;
+ const previousScroll=scroll.scrollTop;
+
+ const s=stats();
+
+ $("paletteSummary").textContent=
+  "Answered: "+s.attempted+
+  " | Unanswered: "+s.unattempted+
+  " | Review: "+s.reviewed;
+
+ $("palette").innerHTML=questions.map((q,i)=>{
+
+  const id=String(q.id);
+
+  let classes="palette-button";
+
+  if(answers[id]){
+
+   classes+=" answered";
+
+  }else if(visited.has(id)){
+
+   classes+=" visited";
+
+  }
+
+  if(reviewed.has(id))classes+=" reviewed";
+
+  if(i===current)classes+=" current";
+
+  return `
+
+   <button class="${classes}"
+   onclick="goToQuestion(${i})">
+
+    ${esc(q.question_no??i+1)}
+
+   </button>
+
+  `;
+
+ }).join("");
+ scroll.scrollTop=previousScroll;
+ const active=$('palette').querySelector('.current');
+ if(active){
+  const a=active.getBoundingClientRect(), b=scroll.getBoundingClientRect();
+  if(a.top<b.top+5)scroll.scrollTop+=a.top-b.top-5;
+  else if(a.bottom>b.bottom-5)scroll.scrollTop+=a.bottom-b.bottom+5;
+ }
+
+}
+
+function canEdit(){
+
+ return !finished&&!submitting&&
+  token&&now()<deadline;
+
+}
+
+function goToQuestion(index){
+
+ if(!canEdit())return;
+
+ if(index<0||index>=questions.length)return;
+
+ current=index;
+
+ renderQuestion();
+
+ $("questionText").scrollTop=0;
+ $("questionOptions").scrollTop=0;
+
+}
+
+function selectAnswer(letter){
+
+ if(!canEdit())return;
+
+ if(!["A","B","C","D"].includes(letter))return;
+
+ const q=questions[current];
+
+ answers[q.id]=letter;
+
+ visited.add(String(q.id));
+
+ revision++;
+ dirty=true;
+
+ renderAnswerSelection();
+ renderPalette();
+
+ persist();
+
+ scheduleSave();
+
+}
+
+function clearAnswer(){
+
+ if(!canEdit())return;
+
+ const q=questions[current];
+
+ delete answers[q.id];
+
+ revision++;
+ dirty=true;
+
+ renderAnswerSelection();
+ renderPalette();
+
+ persist();
+
+ scheduleSave();
+
+}
+
+function toggleReview(){
+
+ if(!canEdit())return;
+
+ const id=String(questions[current].id);
+
+ if(reviewed.has(id)){
+
+  reviewed.delete(id);
+
+ }else{
+
+  reviewed.add(id);
+
+ }
+
+ renderQuestion();
+
+}
+
+function scheduleSave(){
+
+ clearTimeout(saveTimer);
+
+ $("saveStatus").textContent="Saving...";
+
+ saveTimer=setTimeout(queueSave,200);
+
+}
+
+function queueSave(){
+
+ clearTimeout(saveTimer);
+
+ if(!token||finished||submitting||!dirty)return;
+
+ saveQueue=saveQueue.catch(()=>{}).then(async()=>{
+
+  if(finished||submitting||!dirty)return;
+
+  const snapshot={...answers};
+
+  const savedRevision=revision;
+
+  try{
+
+   const data=await api("save",{
+
+    token,
+
+    answers:snapshot
+
+   });
+
+   if(data.finished){
+
+    showResult(data.result);
+
+    return;
+
+   }
+
+   if(revision===savedRevision){
+
+    dirty=false;
+
+    persist();
+
+    $("saveStatus").textContent="All answers saved";
+
+   }
+
+  }catch{
+
+   dirty=true;
+
+   persist();
+
+   $("saveStatus").textContent=
+    "Not synced — retrying";
+
+  }
+
+ });
+
+ return saveQueue;
+
+}
+
+function confirmSubmission(){
+
+ if(!canEdit())return;
+
+ const s=stats();
+
+ $("submitSummary").innerHTML=infoHTML([
+
+  ["Total Questions",s.total],
+
+  ["Attempted",s.attempted],
+
+  ["Unattempted",s.unattempted],
+
+  ["Marked for Review",s.reviewed]
+
+ ]);
+
+ $("submitModal").hidden=false;
+
+}
+
+async function submitExam(automatic=false){
+
+ if(finished||submitting||!token)return;
+
+ submitting=true;
+ dismissFullscreen();
+
+ clearTimeout(saveTimer);
+
+ $("submitModal").hidden=true;
+
+ $("saveStatus").textContent="Submitting examination...";
+
+ try{
+
+  await saveQueue.catch(()=>{});
+
+  if(finished)return;
+
+  const data=await api("submit",{
+
+   token,
+
+   answers:{...answers}
+
+  });
+
+  if(!data.result){
+
+   throw new Error("Submission result not received.");
+
+  }
+
+  showResult(data.result);
+
+ }catch(error){
+
+  $("saveStatus").textContent=
+   "Submission pending — "+error.message;
+
+  if(!automatic){
+
+   alert(
+    "Submission could not be confirmed. "+
+    "Please retry when connected to the internet."
+   );
+
+  }
+
+ }finally{
+
+  submitting=false;
+
+ }
+
+}
+
+function showResult(result){
+
+ if(!result){
+
+  throw new Error("Examination result unavailable.");
+
+ }
+
+ finished=true;
+
+ dirty=false;
+
+ clearTimeout(saveTimer);
+
+ $("submitModal").hidden=true;
+
+ $("timer").textContent="Completed";
+
+ $("timer").classList.remove("danger");
+
+ studentName=result.student_name||studentName;
+
+ studentId=result.student_id||studentId;
+
+ updateHeaderStudent();
+
+ $("finishStudent").textContent=
+  studentName+" | Student ID: "+studentId;
+
+ const total=Number(result.total_questions??questions.length);
+
+ const attempted=Number(
+  result.attempted??
+  (Number(result.correct||0)+Number(result.wrong||0))
+ );
+
+ const max=Number(result.maximum_marks??0);
+
+ const score=Number(result.score??0);
+
+ $("finalScore").textContent=
+  score+" / "+max;
+
+ $("finalPercentage").textContent=
+  max>0?(score/max*100).toFixed(2)+"%":"";
+
+ const items=[
+
+  ["Total Questions",total],
+
+  ["Attempted",attempted],
+
+  ["Unattempted",result.unanswered??total-attempted],
+
+  ["Correct",result.correct??0],
+
+  ["Wrong",result.wrong??0]
+
+ ];
+
+ const visitedCount=Math.min(
+  total,
+  Math.max(attempted,visited.size)
+ );
+
+ if(questions.length||visited.size){
+
+  items.push(
+   ["Visited (device record)",visitedCount],
+   ["Not Visited (device record)",total-visitedCount],
+   ["Marked for Review",reviewed.size]
+  );
+
+ }
+
+ $("resultGrid").innerHTML=items.map(([label,value])=>`
+
+  <div class="result-item">
+
+   <div>${esc(label)}</div>
+
+   <strong>${esc(value)}</strong>
+
+  </div>
+
+ `).join("");
+
+ try{
+
+  localStorage.setItem(storageKey,JSON.stringify({
+
+   token,
+
+   visited:[...visited],
+
+   reviewed:[...reviewed],
+
+   finished:true,
+
+   dirty:false
+
+  }));
+
+ }catch{}
+
+ showPage("finishPage");
+ dismissFullscreen();
+ updateFullscreenButton();
+ leaveFullscreen();
+
+}
+
+async function refreshExamDetails(){
+
+ if(syncing||token||finished||starting)return;
+
+ syncing=true;
+
+ try{
+
+  const data=await api("details",{
+
+   school_code:schoolCode,
+
+   test_slug:testSlug
+
+  });
+
+  applyDetails(data);
+
+  renderInfo();
+
+  updateStartButton();
+
+ }catch{
+
+  // The start request will still verify server time.
+
+ }finally{
+
+  syncing=false;
+
+ }
+
+}
+
+function tick(){
+
+ const date=new Date(now());
+
+ $("headerDate").textContent=
+  date.toLocaleDateString("en-IN",{
+
+   timeZone:"Asia/Kolkata",
+
+   day:"2-digit",
+
+   month:"short",
+
+   year:"numeric"
+
+  });
+
+ $("headerTime").textContent=
+  date.toLocaleTimeString("en-IN",{
+
+   timeZone:"Asia/Kolkata",
+
+   hour:"2-digit",
+
+   minute:"2-digit",
+
+   second:"2-digit"
+
+  })+" IST";
+
+ if(finished)return;
+
+ if(!$("instructionsPage").hidden){
+
+  updateStartButton();
+
+ }
+
+ if(!token){
+
+  if(
+   schoolCode&&testSlug&&
+   Date.now()-lastSync>30000&&
+   !$("instructionsPage").hidden
+  ){
+
+   lastSync=Date.now();
+
+   refreshExamDetails();
+
+  }
+
+  return;
+
+ }
+
+ if(!deadline)return;
+
+ const remaining=deadline-now();
+
+ $("timer").textContent=formatDuration(remaining);
+
+ $("timer").classList.toggle(
+  "danger",
+  remaining<=60000
+ );
+
+ if(remaining<=0){
+
+  $("submitModal").hidden=true;
+
+  if(Date.now()-autoSubmitAt>5000){
+
+   autoSubmitAt=Date.now();
+
+   submitExam(true);
+
+  }
+
+ }
+
+}
+
+window.addEventListener("online",()=>{
+
+ if(finished||!token)return;
+
+ if(deadline&&now()>=deadline){
+
+  submitExam(true);
+
+ }else{
+
+  queueSave();
+
+ }
+
+});
+
+window.addEventListener("beforeunload",event=>{
+
+ if(token&&!finished&&dirty){
+
+  event.preventDefault();
+
+  event.returnValue="";
+
+ }
+
+});
+
+setInterval(tick,500);
+
+setInterval(()=>{
+
+ if(token&&!finished&&dirty&&now()<deadline){
+
+  queueSave();
+
+ }
+
+},15000);
+
+init();
+
+</script>
+
+</body>
+</html>

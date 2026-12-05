@@ -1,0 +1,1753 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School Admin | Examination Portal</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="config.js"></script>
+
+<style>
+:root{
+ --navy:#14263d;
+ --blue:#2563eb;
+ --green:#15803d;
+ --red:#dc2626;
+ --bg:#f1f5f9;
+ --border:#dce3ec;
+ --muted:#64748b;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:var(--bg);
+ color:#172033;
+ font-family:Arial,system-ui,sans-serif;
+}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+header{
+ position:fixed;
+ top:0;left:0;right:0;
+ height:76px;
+ background:var(--navy);
+ color:white;
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ padding:12px 24px;
+ z-index:100;
+}
+.brand{display:flex;align-items:center;gap:14px}
+.brand img{
+ width:48px;height:48px;
+ background:white;
+ object-fit:contain;
+ border-radius:8px;
+}
+.brand-name{font-size:19px;font-weight:750}
+.small{font-size:12px}
+.muted{color:var(--muted);font-size:13px}
+.sidebar{
+ position:fixed;
+ top:76px;bottom:0;left:0;
+ width:235px;
+ background:white;
+ border-right:1px solid var(--border);
+ padding:18px 12px;
+ overflow-y:auto;
+}
+.nav{
+ width:100%;
+ border:0;
+ background:transparent;
+ text-align:left;
+ padding:13px;
+ border-radius:8px;
+ color:#334155;
+ font-size:14px;
+ margin-bottom:5px;
+}
+.nav:hover,.nav.active{
+ background:#eaf1ff;
+ color:var(--blue);
+ font-weight:700;
+}
+main{
+ margin-left:235px;
+ padding:100px 24px 30px;
+}
+h1{font-size:26px;margin:0 0 18px}
+h2{font-size:20px;margin-top:0}
+h3{font-size:16px}
+.card{
+ background:white;
+ border:1px solid var(--border);
+ border-radius:12px;
+ padding:20px;
+ margin-bottom:18px;
+ box-shadow:0 3px 12px #00000006;
+}
+.grid{
+ display:grid;
+ grid-template-columns:repeat(4,1fr);
+ gap:15px;
+ margin-bottom:20px;
+}
+.stat{
+ background:white;
+ border:1px solid var(--border);
+ padding:20px;
+ border-radius:12px;
+}
+.stat strong{
+ display:block;
+ font-size:29px;
+ margin-top:10px;
+ color:var(--navy);
+}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+.field{flex:1;min-width:180px}
+label{
+ display:block;
+ font-size:13px;
+ font-weight:700;
+ margin:12px 0 7px;
+}
+input,textarea,select{
+ width:100%;
+ padding:11px;
+ border:1px solid #cbd5e1;
+ border-radius:8px;
+ background:white;
+ color:#172033;
+}
+textarea{min-height:100px;resize:vertical}
+input:focus,textarea:focus,select:focus{
+ outline:2px solid #bfdbfe;
+ border-color:var(--blue);
+}
+.btn{
+ border:0;
+ background:var(--blue);
+ color:white;
+ padding:10px 15px;
+ border-radius:7px;
+ font-size:13px;
+ font-weight:700;
+}
+.btn.secondary{background:#e2e8f0;color:#172033}
+.btn.success{background:var(--green)}
+.btn.danger{background:var(--red)}
+.actions{
+ display:flex;
+ flex-wrap:wrap;
+ gap:7px;
+ margin-top:12px;
+}
+.table-wrap{overflow:auto}
+table{
+ width:100%;
+ border-collapse:collapse;
+ font-size:13px;
+}
+th,td{
+ padding:12px;
+ text-align:left;
+ border-bottom:1px solid var(--border);
+ vertical-align:top;
+}
+th{background:#f8fafc;white-space:nowrap}
+.badge{
+ display:inline-block;
+ padding:5px 9px;
+ border-radius:20px;
+ background:#e2e8f0;
+ font-size:11px;
+ font-weight:700;
+}
+.badge.live{background:#dcfce7;color:#166534}
+.notice{
+ background:#eff6ff;
+ border:1px solid #bfdbfe;
+ padding:14px;
+ border-radius:8px;
+ margin:12px 0;
+ line-height:1.6;
+ font-size:13px;
+}
+.toast{
+ position:fixed;
+ right:20px;
+ bottom:20px;
+ max-width:420px;
+ background:#14263d;
+ color:white;
+ padding:15px 20px;
+ border-radius:10px;
+ z-index:1000;
+ box-shadow:0 5px 25px #0003;
+ white-space:pre-wrap;
+}
+.toast.error{background:#991b1b}
+.question-card{
+ border:1px solid var(--border);
+ border-radius:10px;
+ padding:16px;
+ margin:12px 0;
+}
+.question-text{white-space:pre-wrap;line-height:1.6}
+.option-text{padding:6px 0;white-space:pre-wrap}
+.correct{color:var(--green);font-weight:700}
+.logo-preview{
+ width:100px;height:100px;
+ object-fit:contain;
+ border:1px solid var(--border);
+ border-radius:10px;
+}
+.bar{
+ height:12px;
+ border-radius:8px;
+ background:#e2e8f0;
+ overflow:hidden;
+}
+.bar-fill{height:100%;background:var(--blue)}
+.analytics-item{margin:20px 0}
+.modal{
+ position:fixed;
+ inset:0;
+ background:#0f172a99;
+ z-index:300;
+ display:flex;
+ justify-content:center;
+ align-items:center;
+ padding:20px;
+}
+.modal-body{
+ background:white;
+ border-radius:14px;
+ padding:24px;
+ width:100%;
+ max-width:700px;
+ max-height:90vh;
+ overflow:auto;
+}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:900px){
+ .grid{grid-template-columns:repeat(2,1fr)}
+ .sidebar{width:175px}
+ main{margin-left:175px;padding:95px 12px 20px}
+ .nav{font-size:12px}
+}
+@media(max-width:600px){
+ header{height:72px;padding:10px}
+ .brand-name{font-size:14px}
+ .brand img{width:35px;height:35px}
+ .sidebar{
+  top:72px;bottom:auto;right:0;
+  width:100%;height:55px;
+  display:flex;overflow-x:auto;
+  padding:7px;gap:5px;
+ }
+ .nav{width:auto;white-space:nowrap;margin:0;padding:10px}
+ main{margin-left:0;padding:145px 10px 20px}
+ .card{padding:14px}
+ .stat{padding:13px}
+ .stat strong{font-size:24px}
+}
+</style>
+ <script src="pdf-parser.js?v=2"></script>
+</head>
+
+<body>
+
+<header>
+ <div class="brand">
+  <img id="headerLogo" hidden alt="School logo">
+  <div>
+   <div id="schoolTitle" class="brand-name">School Admin</div>
+   <div class="small">Examination Management System</div>
+  </div>
+ </div>
+ <div style="text-align:right">
+  <div id="adminName" class="small"></div>
+  <button class="btn secondary" onclick="logout()">Logout</button>
+ </div>
+</header>
+
+<aside class="sidebar">
+ <button class="nav active" onclick="navigate('dashboard',this)">Dashboard</button>
+ <button class="nav" onclick="newExam(this)">Create Examination</button>
+ <button class="nav" onclick="navigate('exams',this)">Manage Examinations</button>
+ <button class="nav" onclick="navigate('questions',this)">Manage Questions</button>
+ <button class="nav" onclick="navigate('import',this)">PDF / Bulk Import</button>
+ <button class="nav" onclick="navigate('results',this)">Scoreboard</button>
+ <button class="nav" onclick="navigate('analytics',this)">Analytics</button>
+ <button class="nav" onclick="navigate('students',this)">Students</button>
+ <button class="nav" onclick="navigate('settings',this)">School Settings</button>
+</aside>
+
+<main>
+
+<section id="loading">
+ <div class="card">
+  <h2>Loading administrator dashboard...</h2>
+  <p id="loadingMessage"></p>
+ </div>
+</section>
+
+<section id="dashboard" class="page" hidden>
+ <h1>Dashboard Overview</h1>
+ <div class="grid">
+  <div class="stat">Total Examinations<strong id="dExams">0</strong></div>
+  <div class="stat">Published Exams<strong id="dPublished">0</strong></div>
+  <div class="stat">Submitted Attempts<strong id="dAttempts">0</strong></div>
+  <div class="stat">Average Marks<strong id="dAverage">0</strong></div>
+ </div>
+ <div class="card">
+  <h2>Recent Examinations</h2>
+  <div id="recentExams"></div>
+ </div>
+</section>
+
+<section id="create" class="page" hidden>
+ <h1 id="examFormTitle">Create Examination</h1>
+ <div class="card">
+  <form id="examForm">
+   <input type="hidden" id="editExamId">
+   <label>Examination Name</label>
+   <input id="examTitle" required maxlength="200">
+
+   <div class="row">
+    <div class="field">
+     <label>Examination Slug</label>
+     <input id="examSlug" required pattern="[a-z0-9_-]+" maxlength="100">
+    </div>
+    <div class="field">
+     <label>School Standard / Class</label>
+     <input id="examStandard" required maxlength="50">
+    </div>
+   </div>
+
+   <div class="row">
+    <div class="field">
+     <label>Duration (minutes)</label>
+     <input id="examMinutes" type="number" min="1" max="600" required value="30">
+    </div>
+    <div class="field">
+     <label>Marks per correct answer</label>
+     <input id="examMarks" type="number" min="0.01" step="0.01" required value="1">
+    </div>
+    <div class="field">
+     <label>Negative marks</label>
+     <input id="examNegative" type="number" min="0" step="0.01" required value="0">
+    </div>
+   </div>
+
+   <label>Examination access</label><select id="accessType"><option value="legacy">Legacy (guest link)</option><option value="private">Private (own school login)</option><option value="public">Public (candidate login)</option></select><label>Instruction language</label><select id="instructionLanguage"><option value="english">English</option><option value="tamil">Tamil</option><option value="bilingual">English and Tamil</option></select>
+   <label>English instructions</label><textarea id="instructionsEn" maxlength="10000"></textarea>
+   <label>தமிழ் வழிமுறைகள்</label><textarea id="instructionsTa" maxlength="10000"></textarea>
+   <label>Additional registration fields</label><div id="customFields"></div><button type="button" class="btn secondary" onclick="addCustomField()">+ Add field</button>
+   <label>Scheduled Start Date and Time (IST)</label>
+   <input id="examStart" type="datetime-local">
+
+   <div class="notice">
+    Leave the scheduled time empty for an examination that opens immediately when published.
+    Scheduled examinations close automatically at the scheduled start time plus duration.
+   </div>
+
+   <div class="actions">
+    <button class="btn" type="submit">Save Examination</button>
+    <button class="btn secondary" type="button" onclick="navigate('exams')">Cancel</button>
+   </div>
+  </form>
+ </div>
+ <div id="v3QuestionWorkspace"></div>
+</section>
+
+<section id="students" class="page" hidden><h1>Students</h1><div class="card"><form id="studentForm"><input type="hidden" id="studentRowId"><label>Student ID</label><input id="directoryId" maxlength="100" required><label>Full name</label><input id="directoryName" maxlength="150" required><label>Class</label><input id="directoryClass" maxlength="50"><div class="actions"><button class="btn" type="submit">Save student</button><button type="button" class="btn secondary" onclick="document.getElementById('studentForm').reset();document.getElementById('studentRowId').value=''">Clear</button></div></form></div><div class="card"><input id="directorySearch" placeholder="Search name, ID or class" oninput="renderDirectory()"><div id="directoryList"></div></div></section>
+<section id="exams" class="page" hidden>
+ <h1>Manage Examinations</h1>
+ <div class="card">
+  <div class="actions">
+   <button class="btn" onclick="newExam()">+ Create Examination</button>
+   <button class="btn secondary" onclick="refreshAll()">Refresh</button>
+  </div>
+  <div id="examList"></div>
+ </div>
+</section>
+
+<section id="questions" class="page" hidden>
+ <h1>Question Management</h1>
+ <div class="card">
+  <label>Select Examination</label>
+  <select id="questionTest" onchange="loadQuestions()"></select>
+  <div id="questionCount" class="notice"></div>
+  <div class="actions">
+   <button class="btn" onclick="openQuestionEditor()">+ Add Question</button>
+   <button class="btn secondary" onclick="openImport()">Import Questions</button>
+  </div>
+ </div>
+ <div id="questionList"></div>
+</section>
+
+<section id="import" class="page" hidden>
+ <h1>PDF and Bulk Question Import</h1>
+ <div class="card">
+  <label>Select Examination</label>
+  <select id="importTest"></select>
+
+  <label>Upload PDF Question Paper</label>
+  <input type="file" id="pdfFile" accept=".pdf,application/pdf">
+
+  <div class="actions">
+   <button class="btn" onclick="extractPDF()">Extract PDF Text</button>
+  </div>
+
+  <p id="pdfStatus" class="muted"></p>
+
+  <label>Extracted or Manually Pasted Questions</label>
+  <textarea id="importText" style="min-height:280px" placeholder="1. Question text
+A. Option one
+B. Option two
+C. Option three
+D. Option four
+Answer: C"></textarea>
+
+  <div class="notice">
+   Supports numbered questions, (a)–(d) or A–D options, multiline statements, inline answers, and answer keys headed Answer Key. Review every detected question and answer before importing.
+   PDF extraction works with selectable text. Scanned PDFs and complex layouts may require manual correction.
+  </div>
+
+  <label>Optional Separate Answer-Key PDF</label>
+   <input type="file" id="keyPDF" accept=".pdf,application/pdf">
+   <div class="actions"><button class="btn secondary" onclick="extractKeyPDF()">Extract Answer Key</button></div>
+   <p id="keyStatus" class="muted"></p>
+   <label>Optional Separate Answer Key (extracted or pasted)</label>
+  <textarea id="answerKey" placeholder="1. A
+2. C
+3. B"></textarea>
+
+  <div class="actions">
+   <button class="btn" onclick="previewImport()">Preview Questions</button>
+   <button class="btn secondary" onclick="reviewAllImported()">Verify All Valid Questions</button>
+   <button class="btn success" id="importSave" onclick="saveImportedQuestions()" disabled>Import Reviewed Questions</button>
+  </div>
+
+  <div id="importSummary" class="notice"></div>
+  <div id="importIssues" aria-live="polite"></div>
+ </div>
+
+ <div id="importPreview"></div>
+</section>
+
+<section id="results" class="page" hidden>
+ <h1>Student Scoreboard</h1>
+
+ <div class="card">
+  <label>Select Examination</label>
+  <select id="resultTest" onchange="renderResults()"></select>
+
+  <label>Search Student</label>
+  <input id="studentSearch" placeholder="Name or student ID" oninput="renderResults()">
+
+  <div class="actions">
+   <button class="btn secondary" onclick="refreshAll()">Refresh Results</button>
+   <button class="btn success" onclick="exportExcel()">Download Excel</button>
+   <button class="btn danger" onclick="exportPDF()">Download PDF</button>
+   <button class="btn secondary" onclick="window.print()">Print</button>
+  </div>
+ </div>
+
+ <div class="grid">
+  <div class="stat">Students<strong id="rStudents">0</strong></div>
+  <div class="stat">Highest Score<strong id="rHighest">0</strong></div>
+  <div class="stat">Average Score<strong id="rAverage">0</strong></div>
+  <div class="stat">Lowest Score<strong id="rLowest">0</strong></div>
+ </div>
+
+ <div class="card table-wrap">
+  <table>
+   <thead>
+    <tr>
+     <th>Rank</th>
+     <th>Student Name</th>
+     <th>Student ID</th>
+     <th>Score</th>
+     <th>Correct</th>
+     <th>Wrong</th>
+     <th>Unanswered</th>
+     <th>Submitted</th><th>Rank card</th>
+    </tr>
+   </thead>
+   <tbody id="resultRows"></tbody>
+  </table>
+ </div>
+</section>
+
+<section id="analytics" class="page" hidden>
+ <h1>Advanced Examination Analytics</h1>
+ <div class="card"><div class="row"><div class="field"><label for="anaMode">Analysis type</label><select id="anaMode" onchange="renderAnalytics()"><option value="test">Test-wise</option><option value="student">Student-wise</option><option value="class">Class-wise</option></select></div><div class="field"><label for="anaFilter">Filter</label><select id="anaFilter" onchange="renderAnalytics()"></select></div></div><div class="actions"><button class="btn secondary" onclick="refreshAll()">Refresh</button><button class="btn success" onclick="exportAnalytics()">Download Excel</button></div><p class="muted">Submitted attempts only. Student grouping uses the recorded student ID, not verified identity. Class refers to the examination standard, not the student's current directory class.</p></div>
+ <div id="anaStats" class="grid"></div><div class="card" id="analyticsContent"></div><div class="card" id="anaQuestions" hidden></div>
+</section>
+
+<section id="settings" class="page" hidden>
+ <h1>School Settings</h1>
+
+ <div class="card">
+  <form id="settingsForm">
+
+   <img id="settingsLogo" class="logo-preview" hidden alt="School logo">
+
+   <label>Upload School Logo</label>
+   <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp">
+
+   <p class="muted">PNG, JPG or WebP. Maximum size: 2 MB.</p>
+
+   <label>School / College Name</label>
+   <input id="settingsName" required maxlength="200">
+
+   <label>School Code</label>
+   <input id="settingsCode" readonly>
+
+   <label>Email</label>
+   <input id="settingsEmail" type="email" maxlength="254">
+
+   <label>Phone</label>
+   <input id="settingsPhone" maxlength="30">
+
+   <label>Address</label>
+   <textarea id="settingsAddress" maxlength="1000"></textarea>
+
+   <div class="actions">
+    <button class="btn" type="submit">Save School Settings</button>
+   </div>
+  </form>
+ </div>
+</section>
+
+</main>
+
+<div id="questionModal" class="modal" hidden>
+ <div class="modal-body">
+  <h2 id="questionEditorTitle">Add Question</h2>
+
+  <form id="questionForm">
+   <input type="hidden" id="editQuestionId">
+
+   <label>Question Number</label>
+   <input id="qNumber" type="number" min="1" required>
+
+   <label>Question</label>
+   <textarea id="qText" required></textarea>
+
+   <label>Option A</label>
+   <textarea id="qA" required></textarea>
+
+   <label>Option B</label>
+   <textarea id="qB" required></textarea>
+
+   <label>Option C</label>
+   <textarea id="qC" required></textarea>
+
+   <label>Option D</label>
+   <textarea id="qD" required></textarea>
+
+   <label>Correct Answer</label>
+   <select id="qAnswer">
+    <option>A</option>
+    <option>B</option>
+    <option>C</option>
+    <option>D</option>
+   </select>
+
+   <label>Explanation (Optional)</label>
+   <textarea id="qExplanation"></textarea>
+
+   <div class="actions">
+    <button class="btn success" type="submit">Save Question</button>
+    <button class="btn secondary" type="button" onclick="closeQuestionEditor()">Cancel</button>
+   </div>
+  </form>
+ </div>
+</div>
+
+<div id="studentAccountModal" class="modal" hidden><div class="modal-body"><h2>Student account</h2><p id="saName"></p><p id="saStatus" aria-live="polite"></p><form id="saForm" hidden><div id="saEmailWrap"><label for="saEmail">Email</label><input id="saEmail" type="email" maxlength="254" autocomplete="off"></div><label for="saPassword">Password (minimum 12 characters)</label><input id="saPassword" type="password" minlength="12" required autocomplete="new-password"><div class="actions"><button class="btn" id="saSubmit" type="submit">Create account</button></div></form><div class="actions"><button class="btn secondary" id="saToggle" hidden type="button">Deactivate account</button><button class="btn secondary" id="saClose" type="button">Close</button></div></div></div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+
+const db = window.supabase.createClient(
+ window.APP_CONFIG.SUPABASE_URL,
+ window.APP_CONFIG.SUPABASE_ANON_KEY
+);
+
+let school = null;
+let profile = null;
+let exams = [];
+let attempts = [];
+let questions = [];
+let imported = [];
+let resultData = [];
+let toastTimer;
+let editingTestId = null;
+
+const letters = ["A","B","C","D"];
+
+function esc(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
+ }[c]));
+}
+
+function notify(message,error=false){
+ clearTimeout(toastTimer);
+ $("toast").textContent=message;
+ $("toast").className="toast"+(error?" error":"");
+ $("toast").hidden=false;
+ toastTimer=setTimeout(()=>$("toast").hidden=true,6000);
+}
+
+function check(error){
+ if(error)throw new Error(error.message);
+}
+
+function fmt(value){
+ if(!value)return "Not scheduled";
+ return new Date(value).toLocaleString("en-IN",{
+  timeZone:"Asia/Kolkata",
+  dateStyle:"medium",
+  timeStyle:"short"
+ })+" IST";
+}
+
+function istInput(value){
+ if(!value)return "";
+ return new Date(Date.parse(value)+330*60000)
+  .toISOString().slice(0,16);
+}
+
+function navigate(page,button){
+ const host=$("v3QuestionWorkspace");
+ if(host){for(const id of ["questions","import"]){const section=$(id);if(page==="create"&&$("editExamId").value){host.append(section);}else if(section.parentElement===host){host.closest("main").append(section);}}}
+
+ document.querySelectorAll(".page").forEach(el=>{
+  el.hidden=el.id!==page;
+ });
+ document.querySelectorAll(".nav").forEach(el=>{
+  el.classList.remove("active");
+ });
+ if(button)button.classList.add("active");
+
+ if(page==="create"&&$("editExamId").value){$("questions").hidden=false;$("import").hidden=false;$("questionTest").value=$("editExamId").value;$("importTest").value=$("editExamId").value;loadQuestions();}
+ if(page==="questions")loadQuestions();
+ if(page==="results")renderResults();
+ if(page==="analytics")renderAnalytics();
+ if(page==="settings")fillSettings();
+ if(page==="students")loadDirectory();
+}
+
+async function fetchAll(table,configure){
+ let all=[];
+ let offset=0;
+
+ while(true){
+  let query=db.from(table).select("*");
+  query=configure(query);
+
+  const {data,error}=await query.range(offset,offset+499);
+  check(error);
+
+  all.push(...(data||[]));
+
+  if(!data||data.length<500)break;
+  offset+=500;
+ }
+
+ return all;
+}
+
+async function init(){
+ try{
+  const {data,error}=await db.auth.getUser();
+  check(error);
+
+  if(!data.user){
+   location.replace("login.html");
+   return;
+  }
+
+  const p=await db.from("profiles")
+   .select("*")
+   .eq("user_id",data.user.id)
+   .single();
+
+  check(p.error);
+  profile=p.data;
+
+  if(profile.role==="super_admin"){
+   location.replace("super-admin.html");
+   return;
+  }
+
+  if(profile.role!=="school_admin"||!profile.school_id){
+   throw new Error("School administrator access required.");
+  }
+
+  const s=await db.from("schools")
+   .select("*")
+   .eq("id",profile.school_id)
+   .single();
+
+  check(s.error);
+  school=s.data;
+
+  if(!school.active){
+   throw new Error("Your school account is inactive.");
+  }
+
+  $("adminName").textContent=profile.full_name||data.user.email;
+
+  updateHeader();
+  await refreshAll();
+
+  $("loading").hidden=true;
+  navigate("dashboard");
+
+ }catch(error){
+  $("loadingMessage").textContent=error.message;
+  notify(error.message,true);
+ }
+}
+
+function updateHeader(){
+ $("schoolTitle").textContent=school.name;
+
+ $("headerLogo").hidden=!school.logo_url;
+
+ if(school.logo_url){
+  $("headerLogo").src=school.logo_url;
+ }
+}
+
+async function logout(){
+ await db.auth.signOut();
+ location.replace("login.html");
+}
+
+async function refreshAll(){
+ try{
+  exams=await fetchAll("tests",q=>
+   q.eq("school_id",school.id)
+    .order("created_at",{ascending:false})
+    .order("id")
+  );
+
+  attempts=await fetchAll("attempts",q=>
+   q.eq("school_id",school.id)
+    .order("submitted_at",{ascending:false})
+    .order("id")
+  );
+
+  attempts=attempts.filter(a=>a.submitted_at);
+
+  fillSelectors();
+  renderDashboard();
+  renderExams();
+  renderResults();
+  renderAnalytics();
+
+ }catch(error){
+  notify(error.message,true);
+  throw error;
+ }
+}
+
+function fillSelectors(){
+ ["questionTest","importTest","resultTest"].forEach(id=>{
+  const select=$(id);
+  const previous=select.value;
+
+  select.innerHTML='<option value="">Select examination</option>'+
+   exams.map(e=>`<option value="${esc(e.id)}">${esc(e.title)}</option>`).join("");
+
+  if(exams.some(e=>e.id===previous)){
+   select.value=previous;
+  }else if(exams.length){
+   select.value=exams[0].id;
+  }
+ });
+}
+
+function average(values){
+ return values.length
+  ? values.reduce((a,b)=>a+Number(b||0),0)/values.length
+  : 0;
+}
+
+function renderDashboard(){
+ $("dExams").textContent=exams.length;
+ $("dPublished").textContent=exams.filter(e=>e.published).length;
+ $("dAttempts").textContent=attempts.length;
+ $("dAverage").textContent=average(attempts.map(a=>a.score)).toFixed(2);
+
+ $("recentExams").innerHTML=exams.slice(0,5).map(e=>`
+  <div class="question-card">
+   <strong>${esc(e.title)}</strong>
+   <p class="muted">${esc(e.school_standard)} · ${esc(e.minutes)} minutes</p>
+   <span class="badge ${e.published?"live":""}">
+    ${e.permanently_closed?"Permanently closed":e.published?"Published":"Draft"}
+   </span>
+  </div>
+ `).join("")||"No examinations created.";
+}
+
+function newExam(button){
+ $("examForm").reset();
+ $("customFields").replaceChildren();
+ $("editExamId").value="";
+ $("examFormTitle").textContent="Create Examination";
+ navigate("create",button);
+}
+
+$("examTitle").addEventListener("input",()=>{
+ if(!$("editExamId").value){
+  $("examSlug").value=$("examTitle").value
+   .toLowerCase()
+   .replace(/[^a-z0-9]+/g,"-")
+   .replace(/^-+|-+$/g,"");
+ }
+});
+
+$("examForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+
+ const button=event.submitter;
+ button.disabled=true;
+
+ try{
+  let id=$("editExamId").value;
+  const start=$("examStart").value;
+
+  const payload={
+   access_type:$("accessType").value,
+   instruction_language:$("instructionLanguage").value,
+   instructions_en:$("instructionsEn").value,
+   instructions_ta:$("instructionsTa").value,
+   custom_fields:collectCustomFields(),
+   title:$("examTitle").value.trim(),
+   slug:$("examSlug").value.trim(),
+   school_standard:$("examStandard").value.trim(),
+   minutes:Number($("examMinutes").value),
+   marks:Number($("examMarks").value),
+   negative:Number($("examNegative").value),
+   start_at:start?new Date(start+":00+05:30").toISOString():null
+  };
+
+  if(!payload.title||!payload.slug||!payload.school_standard){
+   throw new Error("Complete all required fields.");
+  }
+
+  if(id){
+   await ensureEditable(id);
+
+   const {error}=await db.from("tests")
+    .update(payload)
+    .eq("id",id)
+    .eq("school_id",school.id);
+
+   check(error);
+
+  }else{
+   const {data,error}=await db.from("tests").insert({
+    ...payload,
+    school_id:school.id,
+    published:false
+   }).select("id").single();
+   check(error);id=data.id;
+  }
+
+  await refreshAll();
+  $("editExamId").value=id;
+  $("examFormTitle").textContent="Edit Examination";
+  $("questionTest").value=id;
+  $("importTest").value=id;
+  navigate("create");
+  notify("Examination saved. Add or import questions below.");
+
+ }catch(error){
+  notify(error.message,true);
+
+ }finally{
+  button.disabled=false;
+ }
+});
+
+async function ensureEditable(id){
+ const {data,error}=await db.from("tests")
+  .select("published")
+  .eq("id",id)
+  .eq("school_id",school.id)
+  .single();
+
+ check(error);
+
+ if(data.published){
+  throw new Error("Unpublish the examination before editing.");
+ }
+
+ if(attempts.some(a=>a.test_id===id)){
+  throw new Error("Examinations with submitted results cannot be edited here.");
+ }
+}
+
+function renderExams(){
+ $("examList").innerHTML=exams.map(e=>`
+  <div class="question-card">
+   <div class="row">
+    <div style="flex:1">
+     <h3>${esc(e.title)}</h3>
+     <p class="muted">
+      Standard: ${esc(e.school_standard)} |
+      Duration: ${esc(e.minutes)} minutes
+     </p>
+     <p class="muted">Start: ${esc(fmt(e.start_at))}</p>
+     <p class="muted">
+      Marks: +${esc(e.marks)} |
+      Negative: -${esc(e.negative)}
+     </p>
+    </div>
+    <div>
+     <span class="badge ${e.published?"live":""}">
+      ${e.permanently_closed?"Permanently closed":e.published?"Published":"Draft"}
+     </span>
+    </div>
+   </div>
+   <div class="actions">
+    <button class="btn" onclick="copyLink('${e.id}')">Copy Student Link</button>
+    <button class="btn secondary" onclick="openStudent('${e.id}')">Open Student Portal</button>
+    <button class="btn secondary" onclick="editExam('${e.id}')">Edit</button>
+    <button class="btn secondary" onclick="manageQuestions('${e.id}')">Questions</button>
+    <button class="btn ${e.published?"secondary":"success"}"
+     onclick="togglePublish('${e.id}')" ${e.permanently_closed&&!e.published?"disabled":""}>
+     ${e.published?"Unpublish":"Publish"}
+    </button>
+    <button class="btn secondary" onclick="viewResults('${e.id}')">Results</button>
+    <button class="btn secondary" onclick="toggleSheet('${e.id}')">${e.release_answer_sheet?'Withdraw answer sheets':'Authorize answer sheets'}</button>
+    <button class="btn danger" onclick="deleteExam('${e.id}')">Delete</button>
+   </div>
+  </div>
+ `).join("")||"<p>No examinations available.</p>";
+}
+
+async function toggleSheet(id){
+ const e=exams.find(x=>x.id===id); if(!e)return;
+ if(!confirm(e.release_answer_sheet?'Withdraw access to answer sheets?':'Authorize answer sheets? Students can access them only after global closure and finalization.'))return;
+ try{const {data,error}=await db.from('tests').update({release_answer_sheet:!e.release_answer_sheet}).eq('id',id).eq('school_id',school.id).select('id').single();check(error);if(!data)throw new Error('Update denied');await refreshAll();notify('Answer sheet setting updated.');}catch(error){notify(error.message,true);}
+}
+function studentLink(id){
+ const e=exams.find(x=>x.id===id);
+ if(!e)throw new Error("Examination not found.");
+
+ const url=new URL("student.html",location.href);
+ url.searchParams.set("school",school.code);
+ url.searchParams.set("test",e.slug);
+
+ return url.href;
+}
+
+async function copyLink(id){
+ try{
+  await navigator.clipboard.writeText(studentLink(id));
+  notify("Student examination link copied.");
+
+ }catch{
+  window.prompt("Copy student examination link:",studentLink(id));
+ }
+}
+
+function openStudent(id){
+ window.open(studentLink(id),"_blank","noopener");
+}
+
+async function editExam(id){
+ try{
+  await ensureEditable(id);
+
+  const e=exams.find(x=>x.id===id);
+
+  $("editExamId").value=e.id;
+  $("examTitle").value=e.title;
+  $("examSlug").value=e.slug;
+  $("examStandard").value=e.school_standard||"";
+  $("examMinutes").value=e.minutes;
+  $("examMarks").value=e.marks;
+  $("examNegative").value=e.negative;
+  $("examStart").value=istInput(e.start_at);
+  $("accessType").value=e.access_type||"legacy";
+  $("instructionLanguage").value=e.instruction_language||"english";
+  $("instructionsEn").value=e.instructions_en||"";
+  $("instructionsTa").value=e.instructions_ta||"";
+  $("customFields").replaceChildren();
+  (e.custom_fields||[]).forEach(addCustomField);
+
+  $("examFormTitle").textContent="Edit Examination";
+  navigate("create");
+
+ }catch(error){
+  notify(error.message,true);
+ }
+}
+
+async function togglePublish(id){
+ try{
+  const e=exams.find(x=>x.id===id);
+
+  if(!e.published){
+   if(e.permanently_closed)throw new Error("This examination is permanently closed.");
+   const {count,error}=await db.from("questions")
+    .select("id",{count:"exact",head:true})
+    .eq("school_id",school.id)
+    .eq("test_id",id);
+
+   check(error);
+
+   if(!count)throw new Error("Add questions before publishing.");
+
+   if(e.start_at &&
+    Date.parse(e.start_at)+Number(e.minutes)*60000<=Date.now()){
+    throw new Error("The scheduled examination has already ended.");
+   }
+  }
+
+  if(!confirm(e.published?"Unpublish this examination? If any candidate has started, it cannot be republished.":"Publish this examination?"))return;
+
+  const {error}=await db.from("tests")
+   .update({published:!e.published})
+   .eq("id",id)
+   .eq("school_id",school.id);
+
+  check(error);
+
+  await refreshAll();
+  notify("Publication status updated.");
+
+ }catch(error){
+  notify(error.message,true);
+ }
+}
+
+async function deleteExam(id){
+ try{
+  await ensureEditable(id);
+
+  if(!confirm("Permanently delete this examination and its questions?"))return;
+
+  const {error}=await db.from("tests")
+   .delete()
+   .eq("id",id)
+   .eq("school_id",school.id);
+
+  check(error);
+  await refreshAll();
+  notify("Examination deleted.");
+
+ }catch(error){
+  notify(error.message,true);
+ }
+}
+
+function manageQuestions(id){
+ $("questionTest").value=id;
+ navigate("questions");
+}
+
+async function loadQuestions(){
+ const id=$("questionTest").value;
+
+ questions=[];
+ $("questionList").innerHTML="";
+
+ if(!id){
+  $("questionCount").textContent="Select an examination.";
+  return;
+ }
+
+ try{
+  const loaded=await fetchAll("questions",q=>
+   q.eq("school_id",school.id)
+    .eq("test_id",id)
+    .order("question_no")
+    .order("id")
+  );
+
+  if($("questionTest").value!==id)return;
+
+  questions=loaded;
+  renderQuestions();
+
+ }catch(error){
+  notify(error.message,true);
+ }
+}
+
+function getOption(q,letter,index){
+ return Array.isArray(q.options)
+  ? q.options[index]
+  : q.options?.[letter];
+}
+
+function renderQuestions(){
+ $("questionCount").textContent=
+  questions.length+" questions available.";
+
+ $("questionList").innerHTML=questions.map(q=>`
+  <div class="card">
+   <strong>Question ${esc(q.question_no)}</strong>
+   <p class="question-text">${esc(q.question)}</p>
+   ${letters.map((l,i)=>`
+    <div class="option-text ${q.answer===l?"correct":""}">
+     ${l}. ${esc(getOption(q,l,i))}
+    </div>
+   `).join("")}
+   <p class="correct">Correct answer: ${esc(q.answer)}</p>
+   <p class="muted">${esc(q.explanation)}</p>
+   <div class="actions">
+    <button class="btn secondary" onclick="openQuestionEditor('${q.id}')">Edit</button>
+    <button class="btn danger" onclick="deleteQuestion('${q.id}')">Delete</button>
+   </div>
+  </div>
+ `).join("");
+}
+
+async function openQuestionEditor(id=null){
+ try{
+  editingTestId=$("questionTest").value;
+
+  if(!editingTestId)throw new Error("Select an examination.");
+
+  await ensureEditable(editingTestId);
+
+  $("questionForm").reset();
+  $("editQuestionId").value=id||"";
+  $("questionEditorTitle").textContent=id?"Edit Question":"Add Question";
+
+  $("qNumber").value=
+   Math.max(0,...questions.map(q=>Number(q.question_no)))+1;
+
+  if(id){
+   const q=questions.find(x=>x.id===id);
+
+   $("qNumber").value=q.question_no;
+   $("qText").value=q.question;
+
+   letters.forEach((l,i)=>{
+    $("q"+l).value=getOption(q,l,i)||"";
+   });
+
+   $("qAnswer").value=q.answer;
+   $("qExplanation").value=q.explanation||"";
+  }
+
+  $("questionModal").hidden=false;
+
+ }catch(error){
+  notify(error.message,true);
+ }
+}
+
+function closeQuestionEditor(){
+ $("questionModal").hidden=true;
+}
+
+$("questionForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+
+ const button=event.submitter;
+ button.disabled=true;
+
+ try{
+  const testId=editingTestId;
+  await ensureEditable(testId);
+
+  const id=$("editQuestionId").value;
+
+  const payload={
+   question_no:Number($("qNumber").value),
+   question:$("qText").value.trim(),
+   options:letters.map(l=>$("q"+l).value.trim()),
+   answer:$("qAnswer").value,
+   explanation:$("qExplanation").value.trim()
+  };
+
+  if(!payload.question||payload.options.some(x=>!x)){
+   throw new Error("Question and all four options are required.");
+  }
+
+  let response;
+
+  if(id){
+   response=await db.from("questions")
+    .update(payload)
+    .eq("id",id)
+    .eq("test_id",testId)
+    .eq("school_id",school.id);
+  }else{
+   response=await db.from("questions").insert({
+    ...payload,
+    test_id:testId,
+    school_id:school.id
+   });
+  }
+
+  check(response.error);
+  closeQuestionEditor();
+  await loadQuestions();
+  notify("Question saved.");
+
+ }catch(error){
+  notify(error.message,true);
+
+ }finally{
+  button.disabled=false;
+ }
+});
+
+async function deleteQuestion(id){
+ try{
+  const q=questions.find(x=>x.id===id);
+  await ensureEditable(q.test_id);
+
+  if(!confirm("Delete this question?"))return;
+
+  const {error}=await db.from("questions")
+   .delete()
+   .eq("id",id)
+   .eq("test_id",q.test_id)
+   .eq("school_id",school.id);
+
+  check(error);
+  await loadQuestions();
+  notify("Question deleted.");
+
+ }catch(error){
+  notify(error.message,true);
+ }
+}
+
+function openImport(){
+ $("importTest").value=$("questionTest").value;
+ if(!$("create").hidden){$("import").scrollIntoView({behavior:"smooth"});return;}
+ navigate("import");
+}
+
+let importBusy=false;
+let previewSource=null;
+let importWarnings=[];
+function parser(){
+ if(!window.AdvancedPDFParser)throw new Error("pdf-parser.js failed to load. Check GitHub deployment.");
+ return window.AdvancedPDFParser;
+}
+function sourceState(){return JSON.stringify([$("importText").value,$("answerKey").value,$("importTest").value]);}
+function invalidateImport(){
+ imported=[]; previewSource=null; importWarnings=[];
+ $("importPreview").replaceChildren();
+ $("importIssues").replaceChildren();
+ $("importSummary").textContent="Source changed. Preview questions again.";
+ $("importSave").disabled=true;
+}
+["importText","answerKey","importTest","pdfFile","keyPDF"].forEach(id=>$(id).addEventListener(id.endsWith("File")||id==="keyPDF"||id==="importTest"?"change":"input",invalidateImport));
+function setImportBusy(value){
+ importBusy=value;
+ document.querySelectorAll("#import button,#import input,#import textarea,#import select").forEach(el=>el.disabled=value);
+ if(!value)updateImportSummary();
+}
+async function extractSource(fileId,textId,statusId){
+ if(importBusy)return;
+ setImportBusy(true);
+ try{
+  const file=$(fileId).files[0];
+  if(!file)throw new Error("Select a PDF file first.");
+  if(file.size>25*1024*1024)throw new Error("PDF exceeds the 25 MB limit.");
+  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  $(statusId).textContent="Extracting PDF...";
+  const text=await parser().extractPDF(file,(page,total)=>{
+   $(statusId).textContent=`Reading page ${page} of ${total}`;
+  });
+  $(textId).value=text;
+  invalidateImport();
+  $(statusId).textContent="Extraction complete. Review text, then preview questions.";
+ }catch(error){$(statusId).textContent=error.message;notify(error.message,true);}
+ finally{setImportBusy(false);}
+}
+function extractPDF(){return extractSource("pdfFile","importText","pdfStatus");}
+function extractKeyPDF(){return extractSource("keyPDF","answerKey","keyStatus");}
+function importIssues(q){
+ const issues=[];
+ if(!String(q.question||"").trim())issues.push("Question text is missing.");
+ letters.forEach((l,j)=>{if(!String(q.options?.[j]||"").trim())issues.push("Option "+l+" is empty or was not recognised.");});
+ if(q.conflict)issues.push("Conflicting answer keys or ambiguous question numbering. Check the original paper and select the correct answer manually.");
+ if(!letters.includes(q.answer))issues.push("Correct answer is missing or could not be matched to this question number.");
+ return issues;
+}
+function validImport(q){return importIssues(q).length===0 && parser().validate(q).valid && q.reviewed===true;}
+function reviewMessage(q){return importIssues(q).join(" ")||(q.reviewed?"Reviewed":"No validation errors; awaiting verification.");}
+function jumpToImport(i){const card=$("importQuestion-"+i);if(card){card.scrollIntoView({behavior:"smooth",block:"start"});card.focus({preventScroll:true});}}
+function renderImportIssues(){
+ const rows=imported.map((q,i)=>({q,i,issues:importIssues(q)})).filter(r=>r.issues.length);
+ const pending=imported.filter(q=>!importIssues(q).length&&!q.reviewed).length;
+ const duplicates=imported.filter((q,i)=>imported.findIndex(x=>x.sourceNumber===q.sourceNumber)!==i).map(q=>q.sourceNumber);
+ $("importIssues").innerHTML=(!imported.length?"":`<h3>Question error report (${rows.length} questions)</h3>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Original PDF question</th><th>Exact validation issue</th><th>Action</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.q.sourceNumber)} (preview ${r.i+1})</td><td>${r.issues.map(esc).join("<br>")}</td><td><button class="btn secondary" onclick="jumpToImport(${r.i})">Go to question</button></td></tr>`).join("")}</tbody></table></div>`:"<p>No current validation errors detected.</p>"}<p class="muted">${pending} valid questions awaiting verification.</p>${duplicates.length?`<p class="notice">Repeated original question numbers: ${esc([...new Set(duplicates)].join(", "))}. Check numbering and answer mapping before verification.</p>`:""}`);
+}
+function previewImport(){
+ if(importBusy)return;
+ try{
+  if(imported.length&&!confirm("Replace the current preview and its edits?"))return;
+  if(!$("importTest").value)throw new Error("Select an examination first.");
+  const result=parser().parse($("importText").value,$("answerKey").value);
+  imported=result.questions.map(q=>({...q,reviewed:false}));
+  // Independently recognise explicit numbered answer-key entries.
+  const explicit=new Map();
+  const key=$('answerKey').value.normalize('NFKC');
+  for(const m of key.matchAll(/(?:^|[\s,;|])(?:Q\s*)?\(?(\d+)\)?\s*[.):=\-–]\s*\(?([A-D])\)?(?=$|[\s,;|.])/gi)){
+   const n=Number(m[1]), a=m[2].toUpperCase();
+   if(!explicit.has(n))explicit.set(n,new Set());
+   explicit.get(n).add(a);
+  }
+  for(const q of imported){
+   const n=Number(q.sourceNumber), matches=explicit.get(n);
+   if(!matches)continue;
+   if(matches.size!==1 || q.conflict || imported.filter(x=>Number(x.sourceNumber)===n).length!==1 || (q.answer && !matches.has(q.answer))){
+    q.answer='';q.conflict=true;q.answerSource='Conflicting or ambiguous key; select manually';
+   }else{q.answer=[...matches][0];q.answerSource='Separate numbered answer key';}
+  }
+  importWarnings=result.warnings;
+  previewSource=sourceState();
+  renderImportPreview();
+ }catch(error){notify(error.message,true);}
+}
+function reviewAllImported(){
+ if(importBusy||!imported.length)return;
+ if(!confirm("Confirm that you have checked the text, options and correct answers of all valid questions against the original paper?"))return;
+ imported.forEach(q=>{q.reviewed=parser().validate(q).valid&&!importIssues(q).length;});
+ renderImportPreview();
+}
+function updateImportSummary(){
+ const ready=imported.filter(validImport).length;
+ $("importSummary").textContent=imported.length+" questions detected | "+imported.filter(q=>letters.includes(q.answer)).length+" answers assigned | "+ready+" reviewed and valid | "+(imported.length-ready)+" require review or correction";
+ renderImportIssues();
+ $("importSave").disabled=importBusy||!imported.length||ready!==imported.length||previewSource!==sourceState();
+}
+function editImported(i,field,value,optionIndex){
+ const q=imported[i];
+ if(field==="options")q.options[optionIndex]=value;
+ else q[field]=value;
+ if(field==="answer"){q.answerSource="Manually selected";q.conflict=false;}
+ q.reviewed=false;
+ $("review-"+i).checked=false;
+ $("reviewStatus-"+i).textContent=reviewMessage(q);
+ updateImportSummary();
+}
+function reviewImported(i,checked){
+ const q=imported[i];
+ const validation=parser().validate(q);
+ q.reviewed=checked&&validation.valid&&!importIssues(q).length;
+ $("review-"+i).checked=q.reviewed;
+ $("reviewStatus-"+i).textContent=reviewMessage(q);
+ updateImportSummary();
+}
+function renderImportPreview(){
+ $("importPreview").innerHTML=imported.map((q,i)=>`
+  <div class="card" id="importQuestion-${i}" tabindex="-1" style="scroll-margin-top:150px">
+   <strong>Original question ${esc(q.sourceNumber)}</strong>
+   <p class="muted">Answer source: ${esc(q.answerSource)}</p>
+   <label>Question Text</label>
+   <textarea oninput="editImported(${i},'question',this.value)">${esc(q.question)}</textarea>
+   ${letters.map((l,j)=>`<label>Option ${l}</label><textarea oninput="editImported(${i},'options',this.value,${j})">${esc(q.options[j])}</textarea>`).join("")}
+   <label>Correct Answer</label>
+   <select onchange="editImported(${i},'answer',this.value)">
+    <option value="">Select answer</option>
+    ${letters.map(l=>`<option value="${l}" ${q.answer===l?"selected":""}>${l}</option>`).join("")}
+   </select>
+   <label>Explanation (optional)</label>
+   <textarea oninput="editImported(${i},'explanation',this.value)">${esc(q.explanation)}</textarea>
+   <p id="reviewStatus-${i}" class="muted">${esc(reviewMessage(q))}</p>
+   <label><input style="width:auto" type="checkbox" id="review-${i}" ${q.reviewed?"checked":""} onchange="reviewImported(${i},this.checked)"> I verified this question, all four options and the correct answer.</label>
+   <button class="btn danger" onclick="removeImported(${i})">Remove</button>
+  </div>`).join("");
+ updateImportSummary();
+}
+function removeImported(i){
+ if(importBusy)return;
+ if(!confirm("Remove this question from the import preview?"))return;
+ imported.splice(i,1);renderImportPreview();
+}
+async function saveImportedQuestions(){
+ if(importBusy)return;
+ try{
+  const id=$("importTest").value;
+  if(!id||!imported.length||previewSource!==sourceState())throw new Error("Select an examination and preview the current source first.");
+  if(!imported.every(validImport))throw new Error("Correct and review every question before importing.");
+  const title=exams.find(e=>e.id===id)?.title||id;
+  if(!confirm(`Append ${imported.length} reviewed questions to ${title}?`))return;
+  setImportBusy(true);
+  await ensureEditable(id);
+  const {data,error}=await db.from("questions").select("question_no").eq("test_id",id).eq("school_id",school.id).order("question_no",{ascending:false}).limit(1);
+  check(error);
+  const start=Number(data?.[0]?.question_no||0);
+  const payload=imported.map((q,i)=>({school_id:school.id,test_id:id,question_no:start+i+1,question:q.question.trim(),options:q.options.map(o=>o.trim()),answer:q.answer,explanation:q.explanation.trim()}));
+  const response=await db.from("questions").insert(payload);
+  check(response.error);
+  imported=[];previewSource=null;importWarnings=[];
+  renderImportPreview();
+  $("questionTest").value=id;
+  notify(payload.length+" questions imported successfully.");
+  if(!$("create").hidden){await loadQuestions();}else{navigate("questions");}
+ }catch(error){notify(error.message,true);}
+ finally{setImportBusy(false);}
+}
+
+function viewResults(id){
+ $("resultTest").value=id;
+ navigate("results");
+}
+
+function renderResults(){
+ const id=$("resultTest").value;
+ const search=$("studentSearch").value.trim().toLowerCase();
+
+ const rows=attempts.filter(a=>a.test_id===id)
+  .sort((a,b)=>
+   Number(b.score)-Number(a.score)||
+   Date.parse(a.submitted_at)-Date.parse(b.submitted_at)
+  );
+
+ let rank=0;
+ let lastScore=null;
+
+ const ranked=rows.map((a,i)=>{
+  const score=Number(a.score);
+
+  if(i===0||score!==lastScore){
+   rank=i+1;
+  }
+
+  lastScore=score;
+
+  return {...a,rank};
+ });
+
+ resultData=ranked.filter(a=>
+  String(a.student_name).toLowerCase().includes(search)||
+  String(a.student_id).toLowerCase().includes(search)
+ );
+
+ const scores=rows.map(a=>Number(a.score));
+
+ $("rStudents").textContent=rows.length;
+ $("rHighest").textContent=scores.length?Math.max(...scores):0;
+ $("rLowest").textContent=scores.length?Math.min(...scores):0;
+ $("rAverage").textContent=average(scores).toFixed(2);
+
+ $("resultRows").innerHTML=resultData.map((a,i)=>`
+  <tr>
+   <td>${a.rank}</td>
+   <td>${esc(a.student_name)}</td>
+   <td>${esc(a.student_id)}</td>
+   <td><strong>${esc(a.score)}</strong></td>
+   <td>${esc(a.correct)}</td>
+   <td>${esc(a.wrong)}</td>
+   <td>${esc(a.unanswered)}</td>
+   <td>${esc(fmt(a.submitted_at))}</td><td><button class="btn secondary" onclick="openRankCard(${i})">Rank card</button></td>
+  </tr>
+ `).join("")||'<tr><td colspan="9">No submitted results found.</td></tr>';
+}
+
+
+function openRankCard(index){
+ const a=resultData[index], e=exams.find(x=>x.id===a?.test_id);
+ if(!a||!e)return notify("Result not found.",true);
+ const total=anaTotal(a), max=total*Number(e.marks), answered=Number(a.correct)+Number(a.wrong);
+ const count=attempts.filter(x=>x.test_id===e.id).length;
+ const rows=[["Student",a.student_name],["Student ID",a.student_id],["Class",e.school_standard],["Rank",`${a.rank} of ${count}`],["Score",`${a.score} / ${max}`],["Percentage",max>0?anaFmt(100*Number(a.score)/max)+"%":"N/A"],["Correct",a.correct],["Wrong",a.wrong],["Unanswered",a.unanswered],["Accuracy",answered?anaFmt(100*Number(a.correct)/answered)+"%":"N/A"],["Submitted",fmt(a.submitted_at)]];
+ const w=window.open("","_blank");if(!w)return notify("Allow popups to open the rank card.",true);
+ w.opener=null;
+ w.document.open();w.document.write(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Student Rank Card</title><style>body{font:16px Arial,sans-serif;color:#14263d;margin:32px auto;max-width:680px;padding:16px}article{border:2px solid #14263d;padding:30px;border-radius:12px}h1,h2{text-align:center}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid #ddd}button{padding:12px;margin-bottom:16px}small{display:block;margin-top:24px}@media print{button{display:none}body{margin:0}article{break-inside:avoid}}</style><button id="print">Print / Save as PDF</button><article><h2>${esc(school.name)}</h2><h1>Student Rank Card</h1><h2>${esc(e.title)}</h2><table>${rows.map(([k,v])=>`<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table><small>Rank among submitted attempts for this examination. Equal scores share the same rank. Identity is based on recorded examination details.</small></article></html>`);w.document.close();w.document.getElementById("print").onclick=()=>w.print();
+}
+
+function exportRows(){
+ return resultData.map(a=>[
+  a.rank,
+  String(a.student_name),
+  String(a.student_id),
+  Number(a.score),
+  Number(a.correct),
+  Number(a.wrong),
+  Number(a.unanswered),
+  fmt(a.submitted_at)
+ ]);
+}
+
+function exportTitle(){
+ return exams.find(e=>e.id===$("resultTest").value)?.title||"Results";
+}
+
+function exportExcel(){
+ try{
+  if(!resultData.length)throw new Error("No results to export.");
+
+  const headers=[
+   "Rank","Student Name","Student ID","Score",
+   "Correct","Wrong","Unanswered","Submitted"
+  ];
+
+  const sheet=XLSX.utils.aoa_to_sheet([
+   [school.name],
+   [exportTitle()],
+   [],
+   headers,
+   ...exportRows()
+  ]);
+
+  sheet["!cols"]=[
+   {wch:8},{wch:28},{wch:18},{wch:12},
+   {wch:12},{wch:12},{wch:15},{wch:28}
+  ];
+
+  const book=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book,sheet,"Results");
+  XLSX.writeFile(book,"Examination-Results.xlsx");
+
+ }catch(error){
+  notify(error.message,true);
+ }
+}
+
+function exportPDF(){
+ try{
+  if(!resultData.length)throw new Error("No results to export.");
+
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:"landscape"});
+
+  doc.setFontSize(18);
+  doc.text(school.name,14,17);
+
+  doc.setFontSize(12);
+  doc.text(exportTitle(),14,25);
+
+  doc.autoTable({
+   startY:32,
+   head:[[
+    "Rank","Student Name","Student ID","Score",
+    "Correct","Wrong","Unanswered","Submitted"
+   ]],
+   body:exportRows(),
+   styles:{fontSize:9},
+   headStyles:{fillColor:[20,38,61]}
+  });
+
+  doc.save("Examination-Results.pdf");
+
+ }catch(error){
+  notify(error.message,true);
+ }
+}
+
+let anaModePrevious="", anaExport=[], anaQuestionExport=[], anaRevision=0;
+function anaID(a){return String(a.student_id||"").trim().toLowerCase();}
+function anaTotal(a){return Number(a.correct)+Number(a.wrong)+Number(a.unanswered);}
+function anaPct(a,e){const max=anaTotal(a)*Number(e?.marks);return max>0?100*Number(a.score)/max:null;}
+function anaFmt(n){return n===null||!Number.isFinite(n)?"—":n.toFixed(2);}
+function anaAvg(ns){const v=ns.filter(n=>n!==null&&Number.isFinite(n));return v.length?average(v):null;}
+function anaTable(headers,rows){return '<div class="table-wrap"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
+function anaBars(rows){return rows.map(([label,value])=>`<div class="analytics-item"><strong>${esc(label)}</strong><span class="muted"> · ${esc(anaFmt(value))}%</span><div class="bar"><div class="bar-fill" style="width:${Math.max(0,Math.min(100,value||0))}%"></div></div></div>`).join('');}
+async function renderAnalytics(){
+ const revision=++anaRevision, mode=$("anaMode").value, filter=$("anaFilter"), previous=mode===anaModePrevious?filter.value:"";anaModePrevious=mode;
+ const em=new Map(exams.map(e=>[e.id,e])), all=attempts.filter(a=>em.has(a.test_id));
+ const students=new Map();for(const a of all){if(!students.has(anaID(a)))students.set(anaID(a),a.student_name+" ("+a.student_id+")");}
+ const choices=mode==="test"?exams.map(e=>[e.id,e.title]):mode==="student"?[...students]:[...new Set(exams.map(e=>e.school_standard||"Unspecified"))].sort().map(x=>[x,x]);
+ filter.replaceChildren(new Option("All", ""),...choices.map(([v,l])=>new Option(l,v)));if(choices.some(([v])=>v===previous))filter.value=previous;
+ const selected=filter.value, rows=all.filter(a=>!selected||(mode==="test"?a.test_id===selected:mode==="student"?anaID(a)===selected:(em.get(a.test_id).school_standard||"Unspecified")===selected));
+ const pct=a=>anaPct(a,em.get(a.test_id)), ps=rows.map(pct).filter(x=>x!==null&&Number.isFinite(x)), correct=rows.reduce((n,a)=>n+Number(a.correct),0), answered=rows.reduce((n,a)=>n+Number(a.correct)+Number(a.wrong),0);
+ $("anaStats").innerHTML=[["Submitted attempts",rows.length],["Distinct student IDs",new Set(rows.map(anaID)).size],["Average score %",anaFmt(anaAvg(ps))],["Answer accuracy %",anaFmt(answered?100*correct/answered:null)]].map(([l,v])=>`<div class="stat">${esc(l)}<strong>${esc(v)}</strong></div>`).join('');
+ const groups=new Map();for(const a of rows){const e=em.get(a.test_id),key=mode==="student"?anaID(a):mode==="class"?(e.school_standard||"Unspecified"):e.id;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(a);}
+ const headers=[mode==="student"?"Student (recorded ID)":mode==="class"?"Exam class":"Examination","Attempts","Distinct IDs","Average %","Highest %","Lowest %","Accuracy %"];
+ const bars=[], data=[];for(const [key,g] of groups){const label=mode==="student"?students.get(key):mode==="class"?key:em.get(key).title, values=g.map(pct).filter(x=>x!==null&&Number.isFinite(x)), avg=anaAvg(values), c=g.reduce((n,a)=>n+Number(a.correct),0), d=g.reduce((n,a)=>n+Number(a.correct)+Number(a.wrong),0);bars.push([label,avg]);data.push([label,g.length,new Set(g.map(anaID)).size,anaFmt(avg),anaFmt(values.length?Math.max(...values):null),anaFmt(values.length?Math.min(...values):null),anaFmt(d?100*c/d:null)]);}
+ anaExport=[headers,...data];anaQuestionExport=[];$("anaQuestions").hidden=true;$("anaQuestions").replaceChildren();
+ let html=data.length?anaTable(headers,data)+anaBars(bars):'<p>No submitted attempts match this filter.</p>';
+ if(mode==="student"&&selected){const h=["Examination","Submitted","Score","Score %","Correct","Wrong","Unanswered"];const detail=[...rows].sort((a,b)=>Date.parse(a.submitted_at)-Date.parse(b.submitted_at)).map(a=>[em.get(a.test_id).title,fmt(a.submitted_at),a.score,anaFmt(pct(a)),a.correct,a.wrong,a.unanswered]);html+='<h2>Performance history</h2>'+anaTable(h,detail)+anaBars([...rows].sort((a,b)=>Date.parse(a.submitted_at)-Date.parse(b.submitted_at)).map(a=>[em.get(a.test_id).title,pct(a)]));anaExport.push([],h,...detail);}
+ if(mode==="test"&&selected){const h=["Score band","Attempts"], bands=[["Below 0%",0],["0–<25%",0],["25–<50%",0],["50–<75%",0],["75–100%",0],["Above 100%",0]];for(const v of ps)bands[v<0?0:v<25?1:v<50?2:v<75?3:v<=100?4:5][1]++;html+='<h2>Score distribution</h2>'+anaTable(h,bands);anaExport.push([],h,...bands);}
+ if(mode==="class"&&selected){const h=["Rank","Recorded student ID","Name","Attempts","Average %"], grouped=new Map();for(const a of rows){const k=anaID(a);if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(a);}const sorted=[...grouped].map(([k,g])=>({k,g,p:anaAvg(g.map(pct))})).filter(x=>x.p!==null).sort((a,b)=>b.p-a.p);let rank=0,last=null;const detail=sorted.map((x,i)=>{if(x.p!==last)rank=i+1;last=x.p;return [rank,x.g[0].student_id,x.g[0].student_name,x.g.length,anaFmt(x.p)];});html+='<h2>Class ranking by average percentage</h2><p class="muted">Different students may have attempted different examinations; this is not a common-paper rank.</p>'+anaTable(h,detail);anaExport.push([],h,...detail);}
+ $("analyticsContent").innerHTML=html;
+ if(mode!=="test"||!selected||!rows.length)return;
+ $("anaQuestions").hidden=false;$("anaQuestions").textContent="Loading question analysis…";
+ try{const qs=await fetchAll("questions",q=>q.eq("school_id",school.id).eq("test_id",selected).order("question_no").order("id"));if(revision!==anaRevision)return;const h=["Question","Correct","Wrong","Unanswered","Accuracy %"];const detail=qs.map(q=>{let c=0,w=0,u=0;for(const a of rows){const v=a.answers?.[q.id];if(!letters.includes(v))u++;else if(v===q.answer)c++;else w++;}return [q.question_no,c,w,u,anaFmt(c+w?100*c/(c+w):null)];});$("anaQuestions").innerHTML='<h2>Question-wise performance</h2>'+anaTable(h,detail);anaQuestionExport=[h,...detail];}catch(e){if(revision===anaRevision)$("anaQuestions").textContent="Question analysis unavailable: "+e.message;}
+}
+function exportAnalytics(){try{if(anaExport.length<2)throw Error("No analytics to export.");const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([[school.name],...anaExport]),"Analytics");if(anaQuestionExport.length)XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(anaQuestionExport),"Questions");XLSX.writeFile(book,"V3-Analytics.xlsx");}catch(e){notify(e.message,true);}}
+
+function fillSettings(){
+ $("settingsName").value=school.name;
+ $("settingsCode").value=school.code;
+ $("settingsEmail").value=school.email||"";
+ $("settingsPhone").value=school.phone||"";
+ $("settingsAddress").value=school.address||"";
+
+ $("settingsLogo").hidden=!school.logo_url;
+
+ if(school.logo_url){
+  $("settingsLogo").src=school.logo_url;
+ }
+}
+
+$("settingsForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+
+ const button=event.submitter;
+ button.disabled=true;
+
+ let uploadedPath=null;
+ let settingsSaved=false;
+
+ try{
+  let logoUrl=school.logo_url||null;
+  const file=$("logoFile").files[0];
+
+  if(file){
+   const types={
+    "image/png":"png",
+    "image/jpeg":"jpg",
+    "image/webp":"webp"
+   };
+
+   if(!types[file.type]){
+    throw new Error("Choose a PNG, JPG or WebP image.");
+   }
+
+   if(file.size>2*1024*1024){
+    throw new Error("Logo must be smaller than 2 MB.");
+   }
+
+   const path=school.id+"/logo-"+
+    crypto.randomUUID()+"."+types[file.type];
+
+   const upload=await db.storage
+    .from("school-logos")
+    .upload(path,file,{
+     contentType:file.type,
+     upsert:false
+    });
+
+   check(upload.error);
+   uploadedPath=path;
+
+   const {data}=db.storage
+    .from("school-logos")
+    .getPublicUrl(path);
+
+   logoUrl=data.publicUrl;
+  }
+
+  const {data,error}=await db.rpc("update_school_settings",{
+   p_name:$("settingsName").value.trim(),
+   p_email:$("settingsEmail").value.trim(),
+   p_phone:$("settingsPhone").value.trim(),
+   p_address:$("settingsAddress").value.trim(),
+   p_logo_url:logoUrl
+  });
+
+  check(error);
+  settingsSaved=true;
+
+  school={...school,...data};
+
+  $("logoFile").value="";
+  updateHeader();
+  fillSettings();
+
+  notify("School settings updated successfully.");
+
+ }catch(error){
+
+  if(uploadedPath&&!settingsSaved){
+   await db.storage.from("school-logos").remove([uploadedPath]);
+  }
+
+  notify(error.message,true);
+
+ }finally{
+  button.disabled=false;
+ }
+});
+
+let directory=[];
+function addCustomField(field={}){
+ if($("customFields").children.length>=20){notify("Maximum 20 fields",true);return;}
+ const row=document.createElement("div");row.className="card";
+ row.dataset.key=field.key||crypto.randomUUID();
+ row.innerHTML='<label>Field label</label><input class="fieldLabel" maxlength="100"><label>Type</label><select class="fieldType"><option value="text">Text</option><option value="number">Number</option><option value="dropdown">Dropdown</option></select><label>Dropdown choices (one per line)</label><textarea class="fieldChoices" maxlength="2000"></textarea><label><input class="fieldRequired" type="checkbox" style="width:auto"> Required</label><button type="button" class="btn danger">Remove</button>';
+ row.querySelector(".fieldLabel").value=field.label||"";
+ row.querySelector(".fieldType").value=field.type||"text";
+ row.querySelector(".fieldChoices").value=(field.choices||[]).join("\n");
+ row.querySelector(".fieldRequired").checked=!!field.required;
+ row.querySelector("button").onclick=()=>row.remove();$("customFields").append(row);
+}
+function collectCustomFields(){return Array.from($("customFields").children).map(row=>{
+ const label=row.querySelector(".fieldLabel").value.trim(),type=row.querySelector(".fieldType").value,choices=row.querySelector(".fieldChoices").value.split("\n").map(x=>x.trim()).filter(Boolean);
+ if(!label)throw Error("Enter a label for every custom field.");
+ if(type==="dropdown"&&(!choices.length||choices.length>30||choices.some(x=>x.length>100)))throw Error("Dropdown requires 1–30 choices, maximum 100 characters each.");
+ return {key:row.dataset.key,label,type,required:row.querySelector(".fieldRequired").checked,choices:type==="dropdown"?choices:[]};
+ });}
+async function loadDirectory(){try{directory=await fetchAll("students",q=>q.eq("school_id",school.id).order("full_name").order("id"));renderDirectory();}catch(e){notify(e.message,true);}}
+function renderDirectory(){const q=$("directorySearch").value.toLowerCase();$("directoryList").innerHTML=directory.filter(x=>[x.full_name,x.student_id,x.school_standard].join(" ").toLowerCase().includes(q)).map(x=>`<div class="question-card"><strong>${esc(x.full_name)}</strong><p>${esc(x.student_id)} · ${esc(x.school_standard||"")} · ${x.active?"Active":"Inactive"}</p><button class="btn secondary" onclick="editDirectory('${x.id}')">Edit</button> <button class="btn secondary" onclick="toggleDirectory('${x.id}')">${x.active?"Deactivate":"Activate"}</button> <button class="btn" onclick="openStudentAccount('${x.id}')">Manage account</button></div>`).join("")||"No students found.";}
+function editDirectory(id){const x=directory.find(x=>x.id===id);if(!x)return;$("studentRowId").value=x.id;$("directoryId").value=x.student_id;$("directoryName").value=x.full_name;$("directoryClass").value=x.school_standard||"";}
+async function toggleDirectory(id){try{const x=directory.find(x=>x.id===id);if(!x)return;check((await db.from("students").update({active:!x.active}).eq("id",id).eq("school_id",school.id)).error);await loadDirectory();}catch(e){notify(e.message,true);}}
+$("studentForm").addEventListener("submit",async e=>{e.preventDefault();e.submitter.disabled=true;try{const id=$("studentRowId").value,p={student_id:$("directoryId").value.trim(),full_name:$("directoryName").value.trim(),school_standard:$("directoryClass").value.trim()};if(!p.student_id||!p.full_name)throw Error("Name and ID are required.");const r=id?await db.from("students").update(p).eq("id",id).eq("school_id",school.id):await db.from("students").insert({...p,school_id:school.id});check(r.error);e.target.reset();$("studentRowId").value="";await loadDirectory();notify("Student saved.");}catch(err){notify(err.message,true);}finally{e.submitter.disabled=false;}});
+init();
+
+let saId=null, saAccount=null, saBusy=false;
+async function saRequest(action,extra={}){
+ const {data,error}=await db.auth.getSession();check(error);
+ if(!data.session)throw new Error("Sign in again.");
+ const response=await fetch(window.APP_CONFIG.SUPABASE_URL+"/functions/v1/manage-student-account",{method:"POST",headers:{"Content-Type":"application/json",apikey:window.APP_CONFIG.SUPABASE_ANON_KEY,Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({action,student_record_id:saId,...extra})});
+ const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||"Account request failed");return result;
+}
+function saLock(b){saBusy=b;for(const id of ["saSubmit","saToggle","saClose","saEmail","saPassword"])$(id).disabled=b;}
+async function saRefresh(){
+ saAccount=null;$("saForm").hidden=true;$("saToggle").hidden=true;$("saStatus").textContent="Loading account...";
+ const a=await saRequest("status");saAccount=a;
+ $("saStatus").textContent=a.exists?(a.active?"Application access enabled":"Application access disabled")+" · "+(a.email||""):"No account created.";
+ $("saEmailWrap").hidden=a.exists;$("saEmail").required=!a.exists;$("saEmail").value="";$("saPassword").value="";
+ $("saSubmit").textContent=a.exists?"Reset password":"Create account";
+ $("saToggle").hidden=!a.exists;$("saToggle").textContent=a.active?"Deactivate account":"Activate account";$("saForm").hidden=false;
+}
+async function openStudentAccount(id){if(saBusy)return;const student=directory.find(x=>x.id===id);if(!student)return;saId=id;$("saName").textContent=student.full_name+" · "+student.student_id;$("studentAccountModal").hidden=false;saLock(true);try{await saRefresh();}catch(e){$("saStatus").textContent=e.message;}finally{saLock(false);}}
+$("saClose").onclick=()=>{if(saBusy)return;$("saPassword").value="";$("studentAccountModal").hidden=true;saId=null;saAccount=null;};
+$("saForm").onsubmit=async e=>{e.preventDefault();if(saBusy||!saAccount)return;const password=$("saPassword").value; if(password.length<12||new TextEncoder().encode(password).length>72){notify("Password must be 12 characters minimum and 72 bytes maximum.",true);return;}if(saAccount.exists&&!confirm("Reset this student's password?"))return;saLock(true);try{const r=await saRequest(saAccount.exists?"reset_password":"create",{email:$("saEmail").value.trim(),password});notify(r.message);await saRefresh();}catch(e){notify(e.message,true);}finally{$("saPassword").value="";saLock(false);}};
+$("saToggle").onclick=async()=>{if(saBusy||!saAccount?.exists)return;const active=!saAccount.active;if(!confirm(active?"Activate this account?":"Disable application access for this account?"))return;saLock(true);try{const r=await saRequest("set_active",{active});notify(r.message);await saRefresh();}catch(e){notify(e.message,true);}finally{saLock(false);}};
+</script>
+
+<style media="print">
+header,.sidebar,.actions,.toast{display:none!important}
+main{margin:0;padding:0}
+body{background:white}
+.card{box-shadow:none}
+</style>
+
+</body>
+</html>

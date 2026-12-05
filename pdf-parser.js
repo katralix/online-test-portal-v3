@@ -1,0 +1,464 @@
+
+(function () {
+  "use strict";
+
+  const LETTERS = ["A", "B", "C", "D"];
+
+  function normalize(text) {
+    return String(text || "")
+      .normalize("NFC")
+      .replace(/\r\n?/g, "\n")
+      .replace(/\u00a0/g, " ")
+      .replace(/[\u200B\uFEFF]/g, "")
+      .replace(/[\u2028\u2029]/g, "\n")
+      .replace(/[ \t]+/g, " ")
+      .split("\n")
+      .map(line => line.trim())
+      .join("\n")
+      .trim();
+  }
+
+  function clean(text) {
+    return String(text || "")
+      .split("\n")
+      .map(line => line.trim())
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+  }
+
+  function questionStart(line) {
+    const match = line.match(
+      /^(?:Q(?:uestion)?\s*\.?\s*)?(?:\((\d{1,4})\)|(\d{1,4})[.)])\s+(.+)$/i
+    );
+
+    if (!match) return null;
+
+    return {
+      number: Number(match[1] || match[2]),
+      text: match[3].trim()
+    };
+  }
+
+  function optionStart(line) {
+    const match = line.match(
+      /^(?:\(([a-d])\)|([a-d])[.)])\s*(.*)$/i
+    );
+
+    if (!match) return null;
+
+    return {
+      letter: (match[1] || match[2]).toUpperCase(),
+      text: match[3].trim()
+    };
+  }
+
+  function answerLine(line) {
+    const match = line.match(
+      /^(?:correct\s+answer|answer|ans\.?|விடை|பதில்|சரியான\s+விடை)\s*[:.\-]?\s*\(?([a-d])\)?\s*$/i
+    );
+
+    return match ? match[1].toUpperCase() : "";
+  }
+
+  function isKeyHeading(line) {
+    return /^(?:answer\s*keys?|answers|correct\s+answers|answer\s+sheet|விடைக்குறிப்பு|விடைகள்|விடை\s*குறிப்பு|பதில்கள்)\s*[:.\-]?\s*$/i.test(line);
+  }
+
+  function isPageNumber(line) {
+    return /^page\s+\d+(?:\s+of\s+\d+)?$/i.test(line);
+  }
+
+  function parseAnswerKey(text) {
+    const answers = {};
+    const conflicts = new Set();
+
+    const source = normalize(text);
+
+    const pattern =
+      /(?:^|[\s,;|])(?:Q\s*)?\(?(\d{1,4})\)?\s*[.):=\-–]?\s*\(?([a-d])\)?(?=$|[\s,;|.])/gi;
+
+    let match;
+
+    while ((match = pattern.exec(source)) !== null) {
+      const number = Number(match[1]);
+      const letter = match[2].toUpperCase();
+
+      if (answers[number] && answers[number] !== letter) {
+        conflicts.add(number);
+      } else {
+        answers[number] = letter;
+      }
+    }
+
+    for (const number of conflicts) {
+      delete answers[number];
+    }
+
+    return {
+      answers,
+      conflicts: [...conflicts]
+    };
+  }
+
+  function splitInlineOptions(text) {
+    return text.split("\n").map(line => {
+      const markers = [
+        ...line.matchAll(
+          /(?:^|\s)(?:\(([a-d])\)|([a-d])[.)])(?=\s|$)/gi
+        )
+      ];
+
+      const letters = markers.map(
+        m => (m[1] || m[2]).toUpperCase()
+      );
+
+      const ordered =
+        letters.length >= 2 &&
+        letters.every((letter, i) =>
+          i === 0 ||
+          LETTERS.indexOf(letter) ===
+          LETTERS.indexOf(letters[i - 1]) + 1
+        );
+
+      if (!ordered) return line;
+
+      return line.replace(
+        /(?:^|\s)(?:\(([a-d])\)|([a-d])[.)])(?=\s|$)/gi,
+        (_, a, b) => "\n(" + (a || b) + ")"
+      );
+    }).join("\n");
+  }
+
+  function parse(text, externalKey = "") {
+    const source = splitInlineOptions(normalize(text));
+
+    const lines = source.split("\n");
+
+    const questions = [];
+    const warnings = [];
+
+    let current = null;
+    let keyMode = false;
+    let embeddedKey = [];
+    let activeOption = -1;
+
+    function completeOptions(question) {
+      return question &&
+        question.options.every(
+          option => option.trim().length > 0
+        );
+    }
+
+    function finishQuestion() {
+      if (!current) return;
+
+      current.question = clean(current.question);
+
+      current.options = current.options.map(clean);
+
+      current.explanation = clean(current.explanation);
+
+      if (!current.question ||
+          !completeOptions(current)) {
+
+        warnings.push(
+          "Question " + current.sourceNumber +
+          " has incomplete text or options."
+        );
+      }
+
+      questions.push(current);
+
+      current = null;
+      activeOption = -1;
+    }
+
+    function beginQuestion(start) {
+      current = {
+        sourceNumber: start.number,
+        question: start.text,
+        options: ["", "", "", ""],
+        answer: "",
+        explanation: "",
+        answerSource: "",
+        conflict: false
+      };
+
+      activeOption = -1;
+    }
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+
+      if (!line || isPageNumber(line)) continue;
+
+      if (isKeyHeading(line)) {
+        finishQuestion();
+        keyMode = true;
+        continue;
+      }
+
+      if (keyMode) {
+        embeddedKey.push(line);
+        continue;
+      }
+
+      const start = questionStart(line);
+      const option = optionStart(line);
+      const answer = answerLine(line);
+
+      if (!current) {
+        if (start) beginQuestion(start);
+        continue;
+      }
+
+      // Only recognise a new numbered question
+      // after the current question reaches option D.
+      // This preserves numbered statements.
+
+      if (start && activeOption === 3 &&
+          completeOptions(current)) {
+
+        finishQuestion();
+        beginQuestion(start);
+        continue;
+      }
+
+      if (answer) {
+        if (current.answer &&
+            current.answer !== answer) {
+
+          current.conflict = true;
+
+        } else {
+          current.answer = answer;
+          current.answerSource = "Inline answer";
+        }
+
+        continue;
+      }
+
+      if (option) {
+        const index = LETTERS.indexOf(option.letter);
+
+        // Accept option markers only in A-B-C-D order.
+
+        if (index === activeOption + 1) {
+          activeOption = index;
+          current.options[index] = option.text;
+          continue;
+        }
+      }
+
+      if (/^(?:Explanation|விளக்கம்)\s*:/i.test(line)) {
+        current.explanation +=
+          "\n" + line.replace(/^[^:]+:\s*/, "");
+        continue;
+      }
+
+      if (current.explanation) {
+        current.explanation += "\n" + line;
+      } else if (activeOption >= 0) {
+        current.options[activeOption] += "\n" + line;
+      } else {
+        current.question += "\n" + line;
+      }
+    }
+
+    finishQuestion();
+
+    const embedded = parseAnswerKey(
+      embeddedKey.join("\n")
+    );
+
+    const external = parseAnswerKey(externalKey);
+
+    const numberCounts = {};
+
+    for (const q of questions) {
+      numberCounts[q.sourceNumber] =
+        (numberCounts[q.sourceNumber] || 0) + 1;
+    }
+
+    for (const q of questions) {
+      const number = q.sourceNumber;
+
+      const candidates = [
+        q.answer,
+        embedded.answers[number],
+        external.answers[number]
+      ].filter(Boolean);
+
+      const unique = [...new Set(candidates)];
+
+      const duplicateNumber =
+        numberCounts[number] > 1;
+
+      const keyConflict =
+        embedded.conflicts.includes(number) ||
+        external.conflicts.includes(number);
+
+      if (
+        unique.length > 1 ||
+        keyConflict ||
+        q.conflict ||
+        duplicateNumber
+      ) {
+        q.answer = "";
+        q.conflict = true;
+        q.answerSource = "Manual verification required";
+
+        warnings.push(
+          "Question " + number +
+          ": conflicting answers or duplicate numbering."
+        );
+
+      } else if (unique.length === 1) {
+        q.answer = unique[0];
+
+        if (external.answers[number]) {
+          q.answerSource = "Separate answer key";
+        } else if (embedded.answers[number]) {
+          q.answerSource = "Embedded answer key";
+        }
+
+      } else {
+        q.answer = "";
+        q.answerSource = "Manual selection required";
+      }
+    }
+
+    return {
+      questions,
+      warnings,
+      total: questions.length,
+      answered: questions.filter(
+        q => LETTERS.includes(q.answer)
+      ).length,
+      missingAnswers: questions.filter(
+        q => !LETTERS.includes(q.answer)
+      ).length
+    };
+  }
+
+  function validate(question) {
+    const errors = [];
+
+    if (!String(question.question || "").trim()) {
+      errors.push("Question text is missing.");
+    }
+
+    if (
+      !Array.isArray(question.options) ||
+      question.options.length !== 4 ||
+      question.options.some(
+        option => !String(option || "").trim()
+      )
+    ) {
+      errors.push("Four complete options are required.");
+    }
+
+    if (!LETTERS.includes(question.answer)) {
+      errors.push("Select the correct answer.");
+    }
+
+    return {
+      valid: errors.length === 0,
+      errors
+    };
+  }
+
+  async function extractPDF(file, onProgress) {
+    if (!file) {
+      throw new Error("Select a PDF file.");
+    }
+
+    if (!window.pdfjsLib) {
+      throw new Error("PDF.js library is unavailable.");
+    }
+
+    if (file.size > 30 * 1024 * 1024) {
+      throw new Error("PDF must be below 30 MB.");
+    }
+
+    const pdf = await window.pdfjsLib.getDocument({
+      data: await file.arrayBuffer(),
+      isEvalSupported: false
+    }).promise;
+
+    const pages = [];
+
+    try {
+      for (let pageNo = 1;
+           pageNo <= pdf.numPages;
+           pageNo++) {
+
+        if (onProgress) {
+          onProgress(pageNo, pdf.numPages);
+        }
+
+        const page = await pdf.getPage(pageNo);
+        const content = await page.getTextContent();
+
+        const rows = [];
+
+        let line = [];
+        let previousY = null;
+
+        for (const item of content.items) {
+          if (typeof item.str !== "string") continue;
+
+          const y = item.transform?.[5] ?? 0;
+
+          if (
+            previousY !== null &&
+            Math.abs(previousY - y) > 3 &&
+            line.length
+          ) {
+            rows.push(line.join(" "));
+            line = [];
+          }
+
+          line.push(item.str);
+          previousY = y;
+
+          if (item.hasEOL) {
+            rows.push(line.join(" "));
+            line = [];
+            previousY = null;
+          }
+        }
+
+        if (line.length) {
+          rows.push(line.join(" "));
+        }
+
+        pages.push(rows.join("\n"));
+      }
+
+    } finally {
+      await pdf.destroy();
+    }
+
+    const result = normalize(pages.join("\n\n"));
+
+    if (!result) {
+      throw new Error(
+        "No selectable text found. " +
+        "This PDF may require OCR."
+      );
+    }
+
+    return result;
+  }
+
+  window.AdvancedPDFParser = Object.freeze({
+    normalize,
+    parse,
+    parseAnswerKey,
+    validate,
+    extractPDF
+  });
+
+})();
