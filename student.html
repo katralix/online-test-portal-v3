@@ -625,7 +625,7 @@ input[type=text]{
 #questionOptions .option {height:auto; min-height:0; flex:0 0 auto; align-items:flex-start;}
 #questionOptions .option > span:last-child {min-width:0; overflow-wrap:anywhere; white-space:pre-wrap;}
 #questionOptions {display:block;}
-</style>
+#instructionsPage .card{max-width:1050px;margin:auto}#instructionColumns{display:grid;grid-template-columns:minmax(0,2fr) minmax(180px,1fr);gap:16px;margin:12px 0}.instructionRead,.instructionGuide{border:1px solid #dbe2ea;border-radius:10px;padding:12px;min-width:0}.instructionRead h3,.instructionGuide h3{margin:0 0 8px}#instructionScroll{max-height:clamp(100px,26vh,250px);overflow-y:auto;overscroll-behavior:contain;padding-right:8px}#instructionScroll ol{margin:0}.instructionGuide>div{display:flex;align-items:center;gap:10px;margin:8px 0}.instructionGuide .palette-button{display:inline-grid;place-items:center;width:27px;height:27px;flex-shrink:0}.entryWarning{background:#fef2f2;color:#b91c1c;border:1px solid #ef4444;border-radius:8px;padding:10px;font-weight:700}.entryReady{color:#166534}#instructionsPage #startButton[hidden]{display:none!important}@media(max-width:600px){#instructionColumns{grid-template-columns:1fr}.instructionGuide{display:flex;flex-wrap:wrap;gap:8px}.instructionGuide h3{width:100%}.instructionGuide>div{font-size:12px;margin:0}}</style>
 </head>
 
 <body>
@@ -718,7 +718,10 @@ input[type=text]{
 
   <div id="instructionInfo" class="info-grid"></div>
 
-  <ol style="line-height:1.9;padding-left:23px">
+  <div id="waitingNotice" class="notice" hidden>
+   Examination starts in:
+   <div id="startCountdown" class="countdown"></div>
+  </div><div id="instructionColumns"><div class="instructionRead"><h3>General Instructions</h3><div id="instructionScroll">  <ol style="line-height:1.9;padding-left:23px">
 
    <li>Read each question carefully before answering.</li>
 
@@ -741,30 +744,22 @@ input[type=text]{
    <li>Once submitted, your examination cannot be changed.</li>
     <li>Full screen will be requested when you start. If you exit, you can return using the topbar button. The timer continues in normal mode.</li>
 
-  </ol>
+  </ol><div id="v3Instructions" style="white-space:pre-wrap"></div></div></div><aside class="instructionGuide"><h3>Question Palette Guide</h3><div><span class="palette-button answered">1</span> Answered</div><div><span class="palette-button visited">2</span> Visited, not answered</div><div><span class="palette-button">3</span> Not visited</div><div><span class="palette-button reviewed">4</span> Marked for review</div><div><span class="palette-button current">5</span> Current question</div></aside></div>
 
-  <div id="waitingNotice" class="notice" hidden>
-   Examination starts in:
-   <div id="startCountdown" class="countdown"></div>
-  </div>
 
-  <p id="instructionError" class="error"></p>
+
+  <p id="instructionError" class="error" role="alert"></p><p id="entryNotice" role="status"></p>
 
   <label style="display:flex;gap:10px;align-items:center">
    <input id="agree" type="checkbox"
-   onchange="updateStartButton()">
+   onchange="autoEntryAttempted=false;updateStartButton()">
 
    I have read and understood the instructions.
   </label>
 
   <div class="actions">
 
-   <button id="startButton" class="btn success"
-   onclick="startExam()" disabled>
-
-    Start Examination
-
-   </button>
+   <button id="startButton" class="btn success" onclick="startExam()" hidden disabled>Retry entry</button>
 
    <button class="btn secondary"
    onclick="showPage('registrationPage')">
@@ -1396,6 +1391,7 @@ $("registrationForm").addEventListener("submit",event=>{
 
  updateHeaderStudent();
 
+ autoEntryAttempted=false;
  $("agree").checked=false;
 
  $("instructionError").textContent="";
@@ -1406,33 +1402,20 @@ $("registrationForm").addEventListener("submit",event=>{
 
 });
 
+let autoEntryAttempted=false;
 function updateStartButton(){
-
- const waiting=
-  test.start_at&&now()<Date.parse(test.start_at);
-
- const closed=
-  examStatus==="closed"||
-  (scheduledEnd&&now()>=Date.parse(scheduledEnd));
-
- $("waitingNotice").hidden=!waiting;
-
- $("startButton").disabled=
-  !$("agree").checked||waiting||closed||starting;
-
- if(waiting){
-
-  $("startCountdown").textContent=
-   formatDuration(Date.parse(test.start_at)-now());
-
- }
-
- if(closed&&!token){
-
-  showPage("closedPage");
-
- }
-
+ if($("instructionsPage").hidden)return;
+ const waiting=!!(test.start_at&&now()<Date.parse(test.start_at));
+ const closed=examStatus==="closed"||(scheduledEnd&&now()>=Date.parse(scheduledEnd));
+ const agreed=$("agree").checked;
+ $("waitingNotice").hidden=false;
+ $("startCountdown").textContent=waiting?formatDuration(Date.parse(test.start_at)-now()):"00:00:00";
+ $("startButton").disabled=!agreed||waiting||closed||starting;
+ const notice=$("entryNotice");
+ notice.className=!waiting&&!agreed?"entryWarning":"entryReady";
+ notice.textContent=waiting?(agreed?"Ready. You will enter automatically at the scheduled time.":"Accept the instructions before the countdown ends."):(agreed?"Entering examination…":"Examination has started! Accept the instructions now. Your examination time is already running.");
+ if(closed&&!token){showPage("closedPage");return;}
+ if(!waiting&&!closed&&agreed&&!starting&&!autoEntryAttempted&&!token){autoEntryAttempted=true;startExam();}
 }
 
 let fullscreenWasActive=false;
@@ -1488,7 +1471,8 @@ async function startExam(){
 
  if($('startButton').disabled)return;
  starting=true;
- enterFullscreen();
+ $("startButton").hidden=true;
+ if(navigator.userActivation?.isActive)enterFullscreen();
 
  updateStartButton();
 
@@ -1525,6 +1509,7 @@ async function startExam(){
  }catch(error){
 
   $("instructionError").textContent=error.message;
+  $("startButton").hidden=false;
   leaveFullscreen();
 
  }finally{
