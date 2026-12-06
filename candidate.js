@@ -47,11 +47,16 @@ if (el('loginForm')) {
       if (loginWidget == null || !window.turnstile) throw new Error('Security check unavailable.');
       const captchaToken = window.turnstile.getResponse(loginWidget);
       if (!captchaToken) throw new Error('Please complete the security check.');
-      const { error } = await db.auth.signInWithPassword({
-        email: el('email').value.trim(), password: el('password').value,
-        options: { captchaToken }
-      });
-      if (error) throw error;
+      if(el('schoolCode') && !el('schoolCode').disabled){
+        const response=await fetch(window.APP_CONFIG.SUPABASE_URL+'/functions/v1/institutional-login',{method:'POST',headers:{apikey:window.APP_CONFIG.SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({school_code:el('schoolCode').value.trim(),student_id:el('institutionalId').value.trim(),password:el('password').value,captchaToken}),cache:'no-store'});
+        const result=await response.json();
+        if(!response.ok)throw Error(result.error||'Sign-in failed.');
+        const {error}=await db.auth.setSession({access_token:result.access_token,refresh_token:result.refresh_token});
+        if(error)throw error;
+      }else{
+        const {error}=await db.auth.signInWithPassword({email:el('email').value.trim(),password:el('password').value,options:{captchaToken}});
+        if(error)throw error;
+      }
       signedIn = true;
       try { await profile(); } catch (err) {
         const { data } = await db.auth.getUser();
