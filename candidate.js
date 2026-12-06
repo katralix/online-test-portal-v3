@@ -4,7 +4,7 @@ async function profile(body={}){
  const {data,error}=await db.auth.getSession();
  if(error||!data.session) throw new Error('Please sign in.');
  const r=await fetch(window.APP_CONFIG.SUPABASE_URL+'/functions/v1/candidate-api',{method:'POST',headers:{apikey:window.APP_CONFIG.SUPABASE_ANON_KEY,Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});
- const p=await r.json(); if(!r.ok) throw new Error(p.error||'Unable to verify account.'); return p;
+ const p=await r.json(); if(!r.ok){const e=new Error(p.error||'Unable to verify account.');e.code=p.code;throw e;} return p;
 }
 let loginWidget = null;
 let loginBusy = false;
@@ -59,6 +59,7 @@ if (el('loginForm')) {
       }
       signedIn = true;
       try { await profile(); } catch (err) {
+        if(err.code==='PASSWORD_CHANGE_REQUIRED'){navigating=true;location.replace('student-change-password.html');return;}
         const { data } = await db.auth.getUser();
         if (data.user?.user_metadata?.registration_kind !== 'public_v4') throw err;
         await profile({action:'onboard', name:data.user.user_metadata.full_name||'', target:data.user.user_metadata.target_exam||''});
@@ -83,7 +84,7 @@ if(el('dashboard')){
  function renderExams(){const list=el('examList');list.replaceChildren();const q=el('search').value.toLowerCase();const f=el('filter').value;for(const exam of exams){if(f&&exam.status!==f||!exam.title.toLowerCase().includes(q))continue;const item=document.createElement('p');item.textContent=exam.title+' · '+exam.access_type+' · '+exam.status+' ';if(['open','waiting'].includes(exam.status)){const a=document.createElement('a');a.textContent='Open exam';a.href='student.html?'+new URLSearchParams({school:exam.school_code,test:exam.slug,verified:'1'});item.append(a);}list.append(item);}if(!list.children.length)list.textContent='No matching examinations.';}
  el('search').oninput=renderExams;el('filter').onchange=renderExams;
  el('profileForm').onsubmit=async e=>{e.preventDefault();try{await profile({action:'profile',name:el('profileName').value,target:el('profileTarget').value});await refresh();el('message').textContent='Profile saved.';}catch(err){el('message').textContent=err.message;}};
- async function refresh(){if(busy)return;busy=true;el('dashboard').hidden=true;try{const p=await profile();for(const k of ['name','student_id','standard','school'])el(k).textContent=p[k]||'—';el('studentHeaderDetails').textContent=p.account_type==='public'?'Public candidate': [p.name,p.student_id,p.standard].filter(Boolean).join(' · ');if(p.account_type==='public')el('school').textContent='Public Candidate';const logo=el('dashboardSchoolLogo');logo.hidden=true;if(p.account_type!=='public'&&typeof p.school_logo_url==='string'&&/^https:\/\//i.test(p.school_logo_url)){logo.src=p.school_logo_url;logo.hidden=false;}el('message').textContent='';exams=p.exams||[];renderExams();el('publicProfile').hidden=p.account_type!=='public';el('profileName').value=p.name||'';el('profileTarget').value=p.target_exam||'';renderHistory(p);el('dashboard').hidden=false;}catch(e){el('message').textContent=e.message||'Unable to load account';}finally{busy=false;}}
+ async function refresh(){if(busy)return;busy=true;el('dashboard').hidden=true;try{const p=await profile();for(const k of ['name','student_id','standard','school'])el(k).textContent=p[k]||'—';el('studentHeaderDetails').textContent=p.account_type==='public'?'Public candidate': [p.name,p.student_id,p.standard].filter(Boolean).join(' · ');if(p.account_type==='public')el('school').textContent='Public Candidate';const logo=el('dashboardSchoolLogo');logo.hidden=true;if(p.account_type!=='public'&&typeof p.school_logo_url==='string'&&/^https:\/\//i.test(p.school_logo_url)){logo.src=p.school_logo_url;logo.hidden=false;}el('message').textContent='';exams=p.exams||[];renderExams();el('publicProfile').hidden=p.account_type!=='public';el('profileName').value=p.name||'';el('profileTarget').value=p.target_exam||'';renderHistory(p);el('dashboard').hidden=false;}catch(e){if(e.code==='PASSWORD_CHANGE_REQUIRED'){location.replace('student-change-password.html');return;}el('message').textContent=e.message||'Unable to load account';}finally{busy=false;}}
  el('logout').onclick=async()=>{await db.auth.signOut({scope:'local'});location.replace('student-login.html');};el('refresh').onclick=refresh;refresh();
 }
 
