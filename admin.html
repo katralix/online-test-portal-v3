@@ -340,7 +340,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
     </div>
    </div>
 
-   <div class="examFormPair"><div><label>Examination access</label><select id="accessType"><option value="legacy">Legacy (guest link)</option><option value="private">Private (own school login)</option><option value="public">Public (candidate login)</option></select></div><div><label>Instruction language</label><select id="instructionLanguage"><option value="english">English</option><option value="tamil">Tamil</option><option value="bilingual">English and Tamil</option></select></div></div><label class="examCheck"><input type="checkbox" id="manualInstructions" onchange="syncExamForm()"> Manual instructions</label><div id="manualInstructionWrap" hidden>
+   <div class="examFormPair"><div><label>Examination access</label><select id="accessType"><option value="legacy">Legacy (guest link)</option><option value="private">Private (own school login)</option><option value="public">Public (candidate login)</option></select></div><div><label>Instruction language</label><select id="instructionLanguage"><option value="english">English</option><option value="tamil">Tamil</option><option value="bilingual">English and Tamil</option></select></div></div><label class="examCheck"><input type="checkbox" id="tamilOptionLabels"> Use Tamil option labels (அ, ஆ, இ, ஈ)</label><label class="examCheck"><input type="checkbox" id="manualInstructions" onchange="syncExamForm()"> Manual instructions</label><div id="manualInstructionWrap" hidden>
    <label>English instructions</label><textarea id="instructionsEn" maxlength="10000"></textarea>
    <label>தமிழ் வழிமுறைகள்</label><textarea id="instructionsTa" maxlength="10000"></textarea></div>
    <label>Additional registration fields</label><div id="customFields"></div><button type="button" class="btn secondary" onclick="addCustomField()">+ Add field</button>
@@ -836,6 +836,7 @@ $("examForm").addEventListener("submit",async event=>{
   const payload={
    access_type:$("accessType").value,
    instruction_language:$("instructionLanguage").value,
+   tamil_option_labels:$("tamilOptionLabels").checked,
    instructions_en:$("manualInstructions").checked?$("instructionsEn").value:"",
    instructions_ta:$("manualInstructions").checked?$("instructionsTa").value:"",
    custom_fields:collectCustomFields(),
@@ -969,6 +970,7 @@ async function editExam(id){
   const start=istInput(e.start_at)||"";$("examDate").value=start.slice(0,10);$("examTime").value=start.slice(11,16);updateExamEnd();
   $("accessType").value=e.access_type||"legacy";
   $("instructionLanguage").value=e.instruction_language||"english";
+  $("tamilOptionLabels").checked=e.tamil_option_labels===true;
   $("instructionsEn").value=e.instructions_en||"";
   $("instructionsTa").value=e.instructions_ta||"";$("manualInstructions").checked=!!(e.instructions_en||e.instructions_ta);syncExamForm();
   $("customFields").replaceChildren();
