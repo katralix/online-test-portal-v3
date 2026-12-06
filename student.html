@@ -625,7 +625,7 @@ input[type=text]{
 #questionOptions .option {height:auto; min-height:0; flex:0 0 auto; align-items:flex-start;}
 #questionOptions .option > span:last-child {min-width:0; overflow-wrap:anywhere; white-space:pre-wrap;}
 #questionOptions {display:block;}
-#instructionsPage .card{max-width:1050px;margin:auto}#instructionColumns{display:grid;grid-template-columns:minmax(0,2fr) minmax(180px,1fr);gap:16px;margin:12px 0}.instructionRead,.instructionGuide{border:1px solid #dbe2ea;border-radius:10px;padding:12px;min-width:0}.instructionRead h3,.instructionGuide h3{margin:0 0 8px}#instructionScroll{max-height:clamp(100px,26vh,250px);overflow-y:auto;overscroll-behavior:contain;padding-right:8px}#instructionScroll ol{margin:0}.instructionGuide>div{display:flex;align-items:center;gap:10px;margin:8px 0}.instructionGuide .palette-button{display:inline-grid;place-items:center;width:27px;height:27px;flex-shrink:0}.entryWarning{background:#fef2f2;color:#b91c1c;border:1px solid #ef4444;border-radius:8px;padding:10px;font-weight:700}.entryReady{color:#166534}#instructionsPage #startButton[hidden]{display:none!important}@media(max-width:600px){#instructionColumns{grid-template-columns:1fr}.instructionGuide{display:flex;flex-wrap:wrap;gap:8px}.instructionGuide h3{width:100%}.instructionGuide>div{font-size:12px;margin:0}}</style>
+#instructionsPage .card{max-width:1050px;margin:auto}#instructionColumns{display:grid;grid-template-columns:minmax(0,2fr) minmax(180px,1fr);gap:16px;margin:12px 0}.instructionRead,.instructionGuide{border:1px solid #dbe2ea;border-radius:10px;padding:12px;min-width:0}.instructionRead h3,.instructionGuide h3{margin:0 0 8px}#instructionScroll{max-height:clamp(100px,26vh,250px);overflow-y:auto;overscroll-behavior:contain;padding-right:8px}#instructionScroll ol{margin:0}.instructionGuide>div{display:flex;align-items:center;gap:10px;margin:8px 0}.instructionGuide .palette-button{display:inline-grid;place-items:center;width:27px;height:27px;flex-shrink:0}.entryWarning{background:#fef2f2;color:#b91c1c;border:1px solid #ef4444;border-radius:8px;padding:10px;font-weight:700}.entryReady{color:#166534}#instructionsPage #startButton[hidden]{display:none!important}@media(max-width:600px){#instructionColumns{grid-template-columns:1fr}.instructionGuide{display:flex;flex-wrap:wrap;gap:8px}.instructionGuide h3{width:100%}.instructionGuide>div{font-size:12px;margin:0}}#rotatePrompt{background:#fff3cd;color:#713f12;padding:5px 10px;font-size:12px;text-align:center}#rotatePrompt button{border:1px solid #a16207;background:white;border-radius:5px;padding:4px 8px;color:#713f12}#rotatePrompt[hidden]{display:none!important}@media(orientation:landscape) and (pointer:coarse) and (max-height:600px){.exam-layout{grid-template-columns:minmax(0,1fr) 64px minmax(120px,22vw);grid-template-rows:minmax(0,1fr);gap:5px}.palette-panel{grid-column:auto;grid-row:auto;min-height:0}.palette-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.palette-button{min-height:24px;font-size:11px}.palette-heading{padding:5px}.palette-scroll{padding:5px}.legend{font-size:10px;padding:4px}.answer-panel{padding:4px;gap:4px}.answer-button{flex-basis:32px;min-height:28px}.question-panel{padding:8px}.question-text{font-size:15px}.exam-footer{padding:4px}.exam-footer button{font-size:11px;padding:5px 8px}}</style>
 </head>
 
 <body>
@@ -776,7 +776,7 @@ input[type=text]{
 
 <!-- EXAMINATION -->
 
-<section id="examPage" class="exam-workspace" hidden>
+<section id="examPage" class="exam-workspace" hidden><div id="rotatePrompt" hidden role="status">Rotate your phone for a wider examination view. <button type="button" onclick="requestExamLandscape(true)">Landscape / full screen</button></div>
 
  <div class="exam-toolbar">
   <span id="questionPosition"></span>
@@ -1093,6 +1093,7 @@ function formatIST(value){
 }
 
 function showPage(id){
+ if(id!=="examPage"){try{screen.orientation?.unlock?.();}catch{}}
 
  [
   "loadingPage",
@@ -1426,6 +1427,10 @@ function updateFullscreenButton(){
  $('fullscreenButton').hidden=!examVisible();
  $('fullscreenButton').textContent=document.fullscreenElement?'Exit full screen':'Full screen';
 }
+function mobileExam(){return matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<=900;}
+function updateRotatePrompt(){const p=$("rotatePrompt");if(p)p.hidden=!examVisible()||!mobileExam()||!matchMedia("(orientation:portrait)").matches;}
+async function requestExamLandscape(gesture=false){if(!mobileExam()||!examVisible())return;try{if(gesture&&!document.fullscreenElement)await enterFullscreen();if(screen.orientation?.lock)await screen.orientation.lock("landscape");}catch{}updateRotatePrompt();}
+window.addEventListener("resize",updateRotatePrompt);
 function enterFullscreen(fromDialog=false){
  if(fullscreenRequest)return fullscreenRequest;
  if(document.fullscreenElement){dismissFullscreen();return Promise.resolve(true);}
@@ -1436,7 +1441,7 @@ function enterFullscreen(fromDialog=false){
   request=document.documentElement.requestFullscreen();
  }catch(error){request=Promise.reject(error);}
  fullscreenRequest=Promise.resolve(request).then(()=>{
-  dismissFullscreen();return true;
+  dismissFullscreen();if(examVisible())requestExamLandscape();return true;
  }).catch(()=>{
   const message='Full screen is unavailable. You can continue in normal mode.';
   if(fromDialog)$('fullscreenError').textContent=message;
@@ -1604,6 +1609,7 @@ function loadSession(data,saved=null){
 
  showPage("examPage");
  updateFullscreenButton();
+ requestExamLandscape();
 
  renderQuestion();
 
