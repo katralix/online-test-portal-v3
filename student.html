@@ -725,7 +725,7 @@ input[type=text]{
 
    <li>Read each question carefully before answering.</li>
 
-   <li>Select one answer from A, B, C or D.</li>
+   <li id="optionInstruction">Select one answer from A, B, C or D.</li>
 
    <li>Use the question palette to navigate between questions.</li>
 
@@ -1162,11 +1162,14 @@ async function api(action,payload={}){
 
 }
 
+function displayOptionLabel(letter){const i=["A","B","C","D"].indexOf(letter);return test.tamil_option_labels===true&&i>=0?["அ","ஆ","இ","ஈ"][i]:letter;}
 function applyDetails(data){
 
  if(data.school)school={...school,...data.school};
 
  if(data.test)test={...test,...data.test};
+ $("optionInstruction").textContent="Select one answer from "+["A","B","C","D"].map(displayOptionLabel).join(", ")+". ";
+ document.querySelectorAll(".answer-button[data-letter]").forEach(btn=>{btn.textContent=displayOptionLabel(btn.dataset.letter);});
 
  if(data.exam_status)examStatus=data.exam_status;
 
@@ -1681,7 +1684,7 @@ function renderQuestion(){
    tabindex="0"
    data-option="${letter}">
 
-   <span class="option-letter">${letter}</span>
+   <span class="option-letter">${displayOptionLabel(letter)}</span>
 
    <span>${esc(options[i]??"")}</span>
 
