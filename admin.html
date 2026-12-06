@@ -528,23 +528,23 @@ Answer: C"></textarea>
    <label>Question</label>
    <textarea id="qText" required></textarea>
 
-   <label>Option A</label>
+   <label id="qLabelA">Option A</label>
    <textarea id="qA" rows="1" required></textarea>
 
-   <label>Option B</label>
+   <label id="qLabelB">Option B</label>
    <textarea id="qB" rows="1" required></textarea>
 
-   <label>Option C</label>
+   <label id="qLabelC">Option C</label>
    <textarea id="qC" rows="1" required></textarea>
 
-   <label>Option D</label>
+   <label id="qLabelD">Option D</label>
    <textarea id="qD" rows="1" required></textarea>
 
    <label>Correct Answer</label>
    <select id="qAnswer">
-    <option>A</option>
-    <option>B</option>
-    <option>C</option>
+    <option value="A">A</option>
+    <option value="B">B</option>
+    <option value="C">C</option>
     <option>D</option>
    </select>
 
@@ -583,6 +583,7 @@ let toastTimer;
 let editingTestId = null;
 
 const letters = ["A","B","C","D"];
+function adminOptionLabel(l,testId){const i=letters.indexOf(l);return i>=0&&exams.find(e=>e.id===testId)?.tamil_option_labels===true?["அ","ஆ","இ","ஈ"][i]:l;}
 
 function esc(value){
  return String(value??"").replace(/[&<>"']/g,c=>({
@@ -1093,10 +1094,10 @@ function renderQuestions(){
    <p class="question-text">${esc(q.question)}</p>
    ${letters.map((l,i)=>`
     <div class="option-text ${q.answer===l?"correct":""}">
-     ${l}. ${esc(getOption(q,l,i))}
+     ${adminOptionLabel(l,$("questionTest").value)}. ${esc(getOption(q,l,i))}
     </div>
    `).join("")}
-   <p class="correct">Correct answer: ${esc(q.answer)}</p>
+   <p class="correct">Correct answer: ${esc(adminOptionLabel(q.answer,$("questionTest").value))}</p>
    <p class="muted">${esc(q.explanation)}</p>
    ${locked?"":`<div class="actions"><button class="btn secondary" onclick="openQuestionEditor('${q.id}')">Edit</button><button class="btn danger" onclick="deleteQuestion('${q.id}')">Delete</button></div>`}
   </div>
@@ -1112,6 +1113,8 @@ async function openQuestionEditor(id=null){
   await ensureEditable(editingTestId);
 
   $("questionForm").reset();
+  for(const l of letters){$("qLabel"+l).textContent="Option "+adminOptionLabel(l,editingTestId);}
+  for(const o of $("qAnswer").options){o.value=letters[o.index];o.textContent=adminOptionLabel(o.value,editingTestId); }
   $("editQuestionId").value=id||"";
   $("questionEditorTitle").textContent=id?"Edit Question":"Add Question";
 
@@ -1347,11 +1350,11 @@ function renderImportPreview(){
    <p class="muted">Answer source: ${esc(q.answerSource)}</p>
    <label>Question Text</label>
    <textarea oninput="editImported(${i},'question',this.value)">${esc(q.question)}</textarea>
-   ${letters.map((l,j)=>`<label>Option ${l}</label><textarea oninput="editImported(${i},'options',this.value,${j})">${esc(q.options[j])}</textarea>`).join("")}
+   ${letters.map((l,j)=>`<label>Option ${adminOptionLabel(l,$("importTest").value)}</label><textarea oninput="editImported(${i},'options',this.value,${j})">${esc(q.options[j])}</textarea>`).join("")}
    <label>Correct Answer</label>
    <select onchange="editImported(${i},'answer',this.value)">
     <option value="">Select answer</option>
-    ${letters.map(l=>`<option value="${l}" ${q.answer===l?"selected":""}>${l}</option>`).join("")}
+    ${letters.map(l=>`<option value="${l}" ${q.answer===l?"selected":""}>${adminOptionLabel(l,$("importTest").value)}</option>`).join("")}
    </select>
    <label>Explanation (optional)</label>
    <textarea oninput="editImported(${i},'explanation',this.value)">${esc(q.explanation)}</textarea>
