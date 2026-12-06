@@ -2131,12 +2131,37 @@ function renderAnalytics(){
 
 }
 
+let superCaptchaWidget = null;
+let passwordSubmitting = false;
+function renderSuperCaptcha(){
+ if(superCaptchaWidget !== null) return;
+ try {
+  if(!window.APP_CONFIG.CAPTCHA_SITE_KEY || !window.turnstile) throw new Error("Security check unavailable. Reload the page.");
+  superCaptchaWidget = window.turnstile.render('#superCaptcha',{sitekey:window.APP_CONFIG.CAPTCHA_SITE_KEY});
+ } catch(error){ notify(error.message,true); }
+}
+function superCaptchaToken(){
+ if(superCaptchaWidget === null || !window.turnstile) throw new Error("Security check unavailable. Reload the page.");
+ const token = window.turnstile.getResponse(superCaptchaWidget);
+ if(!token) throw new Error("Please complete the security check.");
+ return token;
+}
+function resetSuperCaptcha(){
+ if(superCaptchaWidget !== null && window.turnstile){
+  try { window.turnstile.reset(superCaptchaWidget); }
+  catch { notify("Security check unavailable. Reload the page.",true); }
+ }
+}
+if(document.readyState === 'complete') renderSuperCaptcha();
+else window.addEventListener('load',renderSuperCaptcha,{once:true});
+
 $("passwordForm").addEventListener("submit",async event=>{
 
  event.preventDefault();
-
- const button=event.submitter;
- button.disabled=true;
+ if(passwordSubmitting) return;
+ passwordSubmitting=true;
+ const button=event.submitter || $("passwordForm").querySelector('button[type="submit"],button:not([type])');
+ if(button) button.disabled=true;
 
  try{
 
@@ -2154,7 +2179,7 @@ $("passwordForm").addEventListener("submit",async event=>{
 
    email:currentUser.email,
 
-   password:$("currentPassword").value, options:{captchaToken:window.turnstile?.getResponse()}
+   password:$("currentPassword").value, options:{captchaToken:superCaptchaToken()}
 
   });
 
@@ -2183,7 +2208,9 @@ $("passwordForm").addEventListener("submit",async event=>{
  }finally{
 
   $("passwordForm").reset();
-  button.disabled=false;
+  resetSuperCaptcha();
+  passwordSubmitting=false;
+  if(button) button.disabled=false;
 
  }
 
@@ -2192,5 +2219,5 @@ $("passwordForm").addEventListener("submit",async event=>{
 init();
 </script>
 
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script><script>window.addEventListener('load',()=>{if(window.APP_CONFIG.CAPTCHA_SITE_KEY)window.turnstile?.render('#superCaptcha',{sitekey:window.APP_CONFIG.CAPTCHA_SITE_KEY});});</script></body>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script></body>
 </html>
