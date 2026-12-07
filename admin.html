@@ -402,7 +402,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
   <div id="questionCount" class="notice"></div>
   <div class="actions">
    <button class="btn" onclick="openQuestionEditor()">+ Add Question</button>
-   <button class="btn secondary" onclick="openImport()">Import Questions</button>
+   <button class="btn secondary" onclick="openImport()">Import Questions</button><button class="btn secondary" onclick="openReorder()">Reorder Questions</button>
   </div>
  </div>
  <div id="questionList"></div>
@@ -545,6 +545,7 @@ Answer: C"></textarea>
 
 </main>
 
+<div id="reorderModal" class="modal" hidden><div class="modal-body"><h2>Reorder Questions</h2><p>Drag questions, use arrows or enter a destination number.</p><div id="reorderList" style="max-height:55vh;overflow:auto"></div><div class="actions"><button type="button" class="btn secondary" onclick="resetReorder()">Reset order</button><button type="button" class="btn success" id="reorderSave" onclick="saveReorder()">Save Order</button><button type="button" class="btn secondary" onclick="closeReorder()">Cancel</button></div></div></div>
 <div id="questionModal" class="modal" hidden>
  <div class="modal-body">
   <h2 id="questionEditorTitle">Add Question</h2>
@@ -1132,6 +1133,13 @@ function getOption(q,letter,index){
   : q.options?.[letter];
 }
 
+let reorderItems=[],reorderOriginal=[],reorderTest="",reorderBusy=false,dragQuestion=-1;
+async function openReorder(){try{const id=$("questionTest").value;await ensureEditable(id);if(id!==$("questionTest").value)return;reorderTest=id;reorderItems=[...questions];reorderOriginal=[...questions];if(!reorderItems.length)throw Error("No questions to reorder.");drawReorder();$("reorderModal").hidden=false;}catch(e){notify(e.message,true);}}
+function closeReorder(){if(!reorderBusy)$("reorderModal").hidden=true;}
+function resetReorder(){if(!reorderBusy){reorderItems=[...reorderOriginal];drawReorder();}}
+function moveReorder(i,j){if(reorderBusy||!Number.isInteger(j)||j<0||j>=reorderItems.length||i===j)return;const [q]=reorderItems.splice(i,1);reorderItems.splice(j,0,q);drawReorder();}
+function drawReorder(){const host=$("reorderList");host.replaceChildren();reorderItems.forEach((q,i)=>{const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid #cbd5e1";row.draggable=true;row.ondragstart=e=>{dragQuestion=i;e.dataTransfer.setData("text/plain",String(i));};row.ondragover=e=>e.preventDefault();row.ondrop=e=>{e.preventDefault();if(dragQuestion>=0)moveReorder(dragQuestion,i);dragQuestion=-1;};row.ondragend=()=>dragQuestion=-1;const label=document.createElement("span");label.style.cssText="flex:1;min-width:0;overflow-wrap:anywhere";label.textContent=(i+1)+". "+String(q.question).slice(0,160);row.append(label);for(const [name,j] of [["↑",i-1],["↓",i+1]]){const b=document.createElement("button");b.type="button";b.className="btn secondary";b.textContent=name;b.disabled=j<0||j>=reorderItems.length;b.onclick=()=>moveReorder(i,j);row.append(b);}const input=document.createElement("input");input.type="number";input.min=1;input.max=reorderItems.length;input.value=i+1;input.style.width="65px";input.setAttribute("aria-label","Move question to position");input.onchange=()=>{moveReorder(i,Number(input.value)-1);};row.append(input);host.append(row);});}
+async function saveReorder(){if(reorderBusy)return;reorderBusy=true;$("reorderSave").disabled=true;try{if(reorderTest!==$("questionTest").value)throw Error("Examination changed");const {error}=await db.rpc("reorder_exam_questions",{p_test:reorderTest,p_original:reorderOriginal.map(q=>q.id),p_order:reorderItems.map(q=>q.id)});check(error);$("reorderModal").hidden=true;await loadQuestions();notify("Question order saved.");}catch(e){notify(e.message,true);}finally{reorderBusy=false;$("reorderSave").disabled=false;}}
 function renderQuestions(){
  const exam=exams.find(e=>e.id===$("questionTest").value);const locked=!!(exam&&(exam.published||exam.permanently_closed||attempts.some(a=>a.test_id===exam.id)));const scoped=!!workspaceExamId&&$("questionTest").value===workspaceExamId;const select=$("questionTest");select.hidden=scoped;if(select.previousElementSibling)select.previousElementSibling.hidden=scoped;for(const b of $("questions").querySelectorAll(".card:first-of-type .actions button"))b.hidden=locked;
  $("questionCount").textContent=
