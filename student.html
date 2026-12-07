@@ -2223,12 +2223,14 @@ async function submitExam(automatic=false){
 
 }
 
-async function downloadAnswerSheet(id){
+async function downloadAnswerSheet(id,legacy){
  const b=$("downloadSheet");b.disabled=true;$("sheetMessage").textContent="Preparing answer sheet…";
  try{
+ let d;
+ if(legacy){d=await api("legacy_sheet",{token});}else{
  const {data:{session}}=await candidateAuth.auth.getSession();if(!session)throw Error("Sign in again to download.");
  const response=await fetch(window.APP_CONFIG.SUPABASE_URL.replace(/\/$/,"")+"/functions/v1/candidate-api",{method:"POST",headers:{"Content-Type":"application/json",apikey:apiKey,Authorization:"Bearer "+session.access_token},body:JSON.stringify({action:"sheet",session_id:id}),cache:"no-store"});
- const d=await response.json();if(!response.ok)throw Error(d.error||"Answer sheet unavailable.");
+ d=await response.json();if(!response.ok)throw Error(d.error||"Answer sheet unavailable.");}
  const label=l=>d.tamil_option_labels?({A:"அ",B:"ஆ",C:"இ",D:"ஈ"}[l]||l):l;
  const lines=[d.title,d.school,d.name+" | "+d.student_id,"Score: "+d.score,""];
  for(const q of d.questions){lines.push(q.number+". "+q.question,...Object.entries(q.options||{}).map(([k,v])=>label(Array.isArray(q.options)?"ABCD"[Number(k)]:k)+". "+v),"Selected: "+(label(q.selected)||"Unanswered")+" | Correct: "+label(q.correct)+" | Marks: "+q.marks,q.explanation||"","");}
@@ -2342,7 +2344,7 @@ function showResult(result){
  }catch{}
 
  $("downloadSheet").hidden=result.sheet_available!==true||!result.session_id;
- $("downloadSheet").onclick=()=>downloadAnswerSheet(result.session_id);
+ $("downloadSheet").onclick=()=>downloadAnswerSheet(result.session_id,result.sheet_legacy===true);
  showPage("finishPage");
  dismissFullscreen();
  updateFullscreenButton();
