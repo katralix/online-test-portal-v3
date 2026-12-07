@@ -660,7 +660,7 @@ input[type=text]{
  .exam-layout{grid-template-columns:minmax(0,1fr) 65px;grid-template-rows:minmax(0,1fr)}
 }
 </style>
-<style>@media(min-width:701px) and (pointer:fine){.exam-layout{grid-template-columns:minmax(0,1fr) 80px 220px}.palette-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.palette-button{min-height:38px;font-size:14px}.question-text{line-height:1.45;white-space:pre-line}.question-panel{gap:8px}}</style><link rel="icon" type="image/svg+xml" href="katralix.svg"><style>.header-left{display:flex;align-items:center;gap:8px}.examKx{width:36px;height:36px;flex-shrink:0}.examClock{min-width:0;line-height:1.25}@media(max-width:600px),(orientation:landscape) and (pointer:coarse) and (max-height:600px){.header-left{gap:3px}.examKx{width:20px;height:20px}.examClock{font-size:9px}}</style></head>
+<style>@media(min-width:701px) and (pointer:fine){.exam-layout{grid-template-columns:minmax(0,1fr) 80px 220px}.palette-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.palette-button{min-height:38px;font-size:14px}.question-text{line-height:1.45;white-space:pre-line}.question-panel{gap:8px}}</style><link rel="icon" type="image/svg+xml" href="katralix.svg"><style>.header-left{display:flex;align-items:center;gap:8px}.examKx{width:36px;height:36px;flex-shrink:0}.examClock{min-width:0;line-height:1.25}@media(max-width:600px),(orientation:landscape) and (pointer:coarse) and (max-height:600px){.header-left{gap:3px}.examKx{width:20px;height:20px}.examClock{font-size:9px}}</style><style>.examKx{width:64px;height:64px}.header-right{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}.examStudentDetails{min-width:0;text-align:right}.header-right .fullscreen-button{display:grid;place-items:center;flex-shrink:0;width:36px;height:36px;padding:0;background:#263b56}.header-right .fullscreen-button[hidden]{display:none!important}@media(max-width:600px){.examKx{width:34px;height:34px}.header-right{gap:3px}.header-right .fullscreen-button{width:24px;height:24px}.fullscreen-button svg{width:15px;height:15px}.examClock{font-size:8px}}@media(orientation:landscape) and (pointer:coarse) and (max-height:600px){.examKx{width:44px;height:44px}.header-right{gap:5px}.header-right .fullscreen-button{width:28px;height:28px}.fullscreen-button svg{width:17px;height:17px}}</style></head>
 
 <body>
 
@@ -682,11 +682,11 @@ input[type=text]{
   </div>
  </div>
 
- <div class="header-right">
+ <div class="header-right"><div class="examStudentDetails">
   <div id="headerStudent"></div>
   <div id="headerStudentId"></div>
   <div id="timer" class="timer">--:--:--</div>
-   <button id="fullscreenButton" class="fullscreen-button" type="button" onclick="toggleFullscreen()" hidden>Full screen</button>
+   </div><button id="fullscreenButton" class="fullscreen-button" type="button" onclick="toggleFullscreen()" aria-label="Enter fullscreen" title="Enter fullscreen" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3V8M16 3H21V8M3 16V21H8M21 16V21H16"/></svg></button>
  </div>
 
 </header>
@@ -1470,7 +1470,7 @@ function examVisible(){return !$('examPage').hidden&&!finished;}
 function dismissFullscreen(){ $('fullscreenModal').hidden=true; }
 function updateFullscreenButton(){
  $('fullscreenButton').hidden=!examVisible();
- $('fullscreenButton').textContent=document.fullscreenElement?'Exit full screen':'Full screen';
+ const full=!!document.fullscreenElement;const button=$('fullscreenButton');button.innerHTML=full?"<svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 8H8V3M21 8H16V3M8 21V16H3M16 21V16H21\"/></svg>":"<svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 3H3V8M16 3H21V8M3 16V21H8M21 16V21H16\"/></svg>";button.title=full?'Exit fullscreen':'Enter fullscreen';button.setAttribute('aria-label',button.title);
 }
 function mobileExam(){return matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<=900;}
 function updateRotatePrompt(){const p=$("rotatePrompt");if(p)p.hidden=!examVisible()||!mobileExam()||!matchMedia("(orientation:portrait)").matches;}
