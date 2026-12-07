@@ -1136,6 +1136,7 @@ function renderQuestions(){
   <div class="card">
    <strong>Question ${esc(q.question_no)}</strong>
    <p class="question-text">${esc(q.question)}</p>
+   ${q.image_data?`<div data-question-image="${esc(q.id)}" style="margin:10px 0"><span class="muted">Loading image…</span></div>`:""}
    ${letters.map((l,i)=>`
     <div class="option-text ${q.answer===l?"correct":""}">
      ${adminOptionLabel(l,$("questionTest").value)}. ${esc(getOption(q,l,i))}
@@ -1146,8 +1147,25 @@ function renderQuestions(){
    ${locked?"":`<div class="actions"><button class="btn secondary" onclick="openQuestionEditor('${q.id}')">Edit</button><button class="btn danger" onclick="deleteQuestion('${q.id}')">Delete</button></div>`}
   </div>
  `).join("")||"<div class=\"card\">No questions added yet.</div>";
+ loadQuestionCardImages();
 }
 
+async function loadQuestionCardImages(){
+ const testId=$("questionTest").value;
+ const nodes=[...$("questionList").querySelectorAll("[data-question-image]")];
+ for(const node of nodes){
+  const q=questions.find(x=>String(x.id)===node.dataset.questionImage);
+  if(!q||!q.image_data||!q.image_data.startsWith(school.id+"/"+testId+"/")){node.textContent="Image unavailable.";continue;}
+  try{
+   const {data,error}=await db.storage.from("question-images").createSignedUrl(q.image_data,300);
+   if(error)throw error;
+   if(!node.isConnected)continue;
+   const img=document.createElement("img");img.alt="Question image";img.style.cssText="display:block;max-width:100%;max-height:280px;object-fit:contain";
+   img.onerror=()=>{node.textContent="Image preview unavailable. Reopen the question to retry.";};
+   img.src=data.signedUrl;node.replaceChildren(img);
+  }catch{if(node.isConnected)node.textContent="Unable to load image preview.";}
+ }
+}
 let qImagePath=null,qImageFile=null,qImageChanged=false,qImageObjectUrl=null,qImageVersion=0,qImageSaving=false;
 function clearImagePreview(){
  if(qImageObjectUrl)URL.revokeObjectURL(qImageObjectUrl);
