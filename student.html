@@ -708,6 +708,17 @@ input[type=text]{
 #questionContent:has(#questionImageBox.side:not([hidden])):has(#questionTable:not([hidden])) .options-heading{grid-row:3}
 #questionContent:has(#questionImageBox.side:not([hidden])):has(#questionTable:not([hidden])) #questionOptions{grid-row:4}
 }
+</style><style>
+/* Keep all text sections in one natural-height flex column, independently scrollable. */
+#questionContent{display:flex!important;flex-direction:column;position:relative;justify-content:flex-start;align-content:normal;gap:8px}
+#questionContent #questionText{flex:0 1 auto;max-height:10lh;min-height:0;overflow-y:auto}
+#questionContent #questionOptions{flex:0 1 auto;min-height:0;overflow-y:auto}
+#questionContent .options-heading{flex:0 0 auto;margin:0}
+#questionContent #questionTable{flex:0 1 auto;min-height:0;overflow:auto}
+@container (min-width:440px){
+#questionContent:has(#questionImageBox.side:not([hidden])){padding-right:calc(30% + 12px)}
+#questionContent:has(#questionImageBox.side:not([hidden])) #questionImageBox.side{position:absolute;right:0;top:0;width:30%;margin:0}
+}
 </style></head>
 
 <body>
