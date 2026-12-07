@@ -567,7 +567,13 @@ Answer: C"></textarea>
     <button id="qImageRemove" class="btn secondary" type="button" hidden>Remove image</button>
    </fieldset>
 
-   <label id="qLabelA">Option A</label>
+   <fieldset style="margin:12px 0;padding:12px;border:1px solid #cbd5e1;border-radius:10px"><legend>Question table (optional)</legend>
+<div class="actions" id="qTableActions"><button type="button" class="btn secondary" onclick="tableAction('create')">Create table</button><button type="button" class="btn secondary" onclick="tableAction('row')">+ Row</button><button type="button" class="btn secondary" onclick="tableAction('col')">+ Column</button><button type="button" class="btn secondary" onclick="tableAction('delrow')">− Row</button><button type="button" class="btn secondary" onclick="tableAction('delcol')">− Column</button><button type="button" class="btn secondary" onclick="tableAction('remove')">Remove table</button></div>
+<label><input type="checkbox" id="qTableHeader" checked style="width:auto"> First row is heading</label>
+<div id="qTableEditor" style="overflow:auto"></div><label>Paste spreadsheet cells (tab-separated)</label><textarea id="qTablePaste" rows="2"></textarea><button type="button" class="btn secondary" onclick="tableAction('paste')">Import pasted cells</button>
+<label>Merge rectangle: start row, start column, end row, end column (1-based)</label><input id="qTableMerge" placeholder="1,1,1,2"><div class="actions"><button type="button" class="btn secondary" onclick="tableAction('merge')">Merge cells</button><button type="button" class="btn secondary" onclick="tableAction('split')">Split all cells</button></div>
+<div id="qTablePreview" style="overflow:auto"></div></fieldset>
+<label id="qLabelA">Option A</label>
    <textarea id="qA" rows="1" required></textarea>
 
    <label id="qLabelB">Option B</label>
@@ -1135,7 +1141,7 @@ function renderQuestions(){
  $("questionList").innerHTML=questions.map(q=>`
   <div class="card">
    <strong>Question ${esc(q.question_no)}</strong>
-   <p class="question-text">${esc(q.question)}</p>
+   <p class="question-text">${esc(q.question)}</p><div style="overflow:auto">${tableMarkup(q.table_data)}</div>
    ${q.image_data?`<div data-question-image="${esc(q.id)}" style="margin:10px 0"><span class="muted">Loading image…</span></div>`:""}
    ${letters.map((l,i)=>`
     <div class="option-text ${q.answer===l?"correct":""}">
@@ -1165,6 +1171,37 @@ async function loadQuestionCardImages(){
    img.src=data.signedUrl;node.replaceChildren(img);
   }catch{if(node.isConnected)node.textContent="Unable to load image preview.";}
  }
+}
+let qTable=null;
+function tableMarkup(t){
+ if(!t||!Array.isArray(t.rows))return "";
+ const merges=Array.isArray(t.merges)?t.merges:[];
+ return '<table style="border-collapse:collapse;width:100%;margin:8px 0">'+t.rows.map((r,i)=>'<tr>'+r.map((v,j)=>{
+ const m=merges.find(m=>i>=m[0]&&i<=m[2]&&j>=m[1]&&j<=m[3]);if(m&&(i!==m[0]||j!==m[1]))return "";
+ const tag=t.header&&i===0?'th':'td';return '<'+tag+' rowspan="'+(m?m[2]-m[0]+1:1)+'" colspan="'+(m?m[3]-m[1]+1:1)+'" style="border:1px solid #94a3b8;padding:6px;white-space:pre-wrap;overflow-wrap:anywhere">'+esc(v)+'</'+tag+'>';
+ }).join("")+'</tr>').join("")+'</table>';
+}
+function drawTable(){
+ $("qTableEditor").replaceChildren();$("qTableHeader").checked=qTable?.header??true;
+ if(!qTable){$("qTablePreview").innerHTML="";return;}
+ const table=document.createElement("table");table.style.width="100%";
+ qTable.rows.forEach((r,i)=>{const tr=table.insertRow();r.forEach((v,j)=>{const td=tr.insertCell();const input=document.createElement("textarea");input.rows=1;input.maxLength=1000;input.value=v;input.style.minWidth="90px";input.oninput=()=>{qTable.rows[i][j]=input.value;$("qTablePreview").innerHTML=tableMarkup(qTable);};td.append(input);});});
+ $("qTableEditor").append(table);$("qTablePreview").innerHTML=tableMarkup(qTable);
+}
+$("qTableHeader").onchange=()=>{if(qTable){qTable.header=$("qTableHeader").checked;$("qTablePreview").innerHTML=tableMarkup(qTable);}};
+function tableAction(action){
+ if(qImageSaving)return;
+ if(action==="create"){if(!qTable)qTable={rows:[["",""],["",""]],header:true,merges:[]};}
+ else if(action==="remove")qTable=null;
+ else if(action==="paste"){const rows=$("qTablePaste").value.trim().split(/\r?\n/).map(r=>r.split("\t"));const n=Math.max(...rows.map(r=>r.length));if(rows.length>20||n>8||rows.some(r=>r.some(v=>v.length>1000))){notify("Maximum 20 rows, 8 columns and 1000 characters per cell.",true);return;}qTable={rows:rows.map(r=>Array.from({length:n},(_,j)=>r[j]||"")),header:true,merges:[]};}
+ else if(qTable){const r=qTable.rows,n=r[0].length;
+ if(action==="row"&&r.length<20){r.push(Array(n).fill(""));qTable.merges=[];}
+ if(action==="col"&&n<8){r.forEach(x=>x.push(""));qTable.merges=[];}
+ if(action==="delrow"&&r.length>1){r.pop();qTable.merges=[];}
+ if(action==="delcol"&&n>1){r.forEach(x=>x.pop());qTable.merges=[];}
+ if(action==="split")qTable.merges=[];
+ if(action==="merge"){const m=$("qTableMerge").value.split(",").map(x=>Number(x.trim())-1);if(m.length!==4||m.some(x=>!Number.isInteger(x)||x<0)||m[0]>m[2]||m[1]>m[3]||m[2]>=r.length||m[3]>=n||qTable.merges.some(x=>!(x[2]<m[0]||x[0]>m[2]||x[3]<m[1]||x[1]>m[3]))){notify("Invalid or overlapping merge range.",true);return;}qTable.merges.push(m);}
+ }drawTable();
 }
 let qImagePath=null,qImageFile=null,qImageChanged=false,qImageObjectUrl=null,qImageVersion=0,qImageSaving=false;
 function clearImagePreview(){
@@ -1248,6 +1285,7 @@ async function openQuestionEditor(id=null){
    $("qExplanation").value=q.explanation||"";
   }
 
+  qTable=structuredClone(id?questions.find(x=>x.id===id)?.table_data??null:null);$("qTablePaste").value="";$("qTableMerge").value="";drawTable();
   resetQuestionImage(id?questions.find(x=>x.id===id)?.image_data:null);
   $("questionModal").hidden=false;
 
@@ -1275,6 +1313,7 @@ $("questionForm").addEventListener("submit",async event=>{
   const id=$("editQuestionId").value;
 
   const payload={
+   table_data:qTable,
    question_no:Number($("qNumber").value),
    question:$("qText").value.trim(),
    options:letters.map(l=>$("q"+l).value.trim()),
