@@ -642,6 +642,18 @@ input[type=text]{
  #instructionColumns{grid-template-columns:minmax(0,1fr)}
 }
 </style>
+<style>
+@media(orientation:landscape) and (pointer:coarse) and (max-height:600px){
+ .exam-layout{grid-template-columns:minmax(0,1fr) 64px 86px;grid-template-rows:minmax(0,1fr)}
+ .palette-panel{grid-column:auto;grid-row:auto;min-width:0;min-height:0}
+ .palette-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ .palette-scroll{overflow-y:auto;min-height:0}
+ .palette-heading{padding:4px}
+ .palette-heading h3{font-size:11px}
+ .palette-summary{font-size:9px;overflow-wrap:anywhere}
+ .palette-button{min-height:30px}
+}
+</style>
 </head>
 
 <body>
