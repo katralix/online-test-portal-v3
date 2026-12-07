@@ -11,6 +11,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.9.1/mammoth.browser.min.js"></script>
 <script src="config.js"></script>
 
 <style>
@@ -414,11 +415,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
   <select id="importTest" hidden aria-hidden="true" tabindex="-1"></select>
   <div class="importSourceGrid"><div class="importQuestionSource">
 
-  <label>Upload PDF Question Paper</label>
-  <div class="uploadCard"><div class="uploadTitle">Question paper</div><div class="uploadHint">PDF · Maximum 25 MB</div><input type="file" id="pdfFile" accept=".pdf,application/pdf"><button type="button" class="btn secondary uploadClear" onclick="clearQuestionSource('pdfFile')">Clear file</button></div>
+  <label>Upload PDF or Word Question Paper</label>
+  <div class="uploadCard"><div class="uploadTitle">Question paper</div><div class="uploadHint">PDF or Word (.docx) · Maximum 25 MB</div><input type="file" id="pdfFile" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><button type="button" class="btn secondary uploadClear" onclick="clearQuestionSource('pdfFile')">Clear file</button></div>
 
   <div class="actions">
-   <button class="btn" onclick="extractPDF()">Extract PDF Text</button>
+   <button class="btn" onclick="extractPDF()">Extract Question Text</button>
   </div>
 
   <p id="pdfStatus" class="muted"></p>
@@ -433,11 +434,11 @@ Answer: C"></textarea>
 
   <div class="notice">
    Supports numbered questions, (a)–(d) A–D or (1)–(4) or (i)–(iv) options, multiline statements, inline answers, and answer keys headed Answer Key. Review every detected question and answer before importing.
-   PDF extraction works with selectable text. Scanned PDFs and complex layouts may require manual correction.
+   PDF extraction works with selectable text. Word (.docx) extraction reads text only; automatic list numbering, tables, images and complex layouts may require manual correction.
   </div>
 
-  </div><div class="importKeySource"><label>Optional Separate Answer-Key PDF</label>
-   <div class="uploadCard"><div class="uploadTitle">Answer key</div><div class="uploadHint">Optional PDF · Maximum 25 MB</div><input type="file" id="keyPDF" accept=".pdf,application/pdf"><button type="button" class="btn secondary uploadClear" onclick="clearQuestionSource('keyPDF')">Clear file</button></div>
+  </div><div class="importKeySource"><label>Optional Separate Answer-Key PDF or Word</label>
+   <div class="uploadCard"><div class="uploadTitle">Answer key</div><div class="uploadHint">Optional PDF or Word (.docx) · Maximum 25 MB</div><input type="file" id="keyPDF" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><button type="button" class="btn secondary uploadClear" onclick="clearQuestionSource('keyPDF')">Clear file</button></div>
    <div class="actions"><button class="btn secondary" onclick="extractKeyPDF()">Extract Answer Key</button></div>
    <p id="keyStatus" class="muted"></p>
    <label>Optional Separate Answer Key (extracted or pasted)</label>
@@ -1461,8 +1462,18 @@ async function extractSource(fileId,textId,statusId){
  setImportBusy(true);
  try{
   const file=$(fileId).files[0];
-  if(!file)throw new Error("Select a PDF file first.");
-  if(file.size>25*1024*1024)throw new Error("PDF exceeds the 25 MB limit.");
+  if(!file)throw new Error("Select a PDF or Word (.docx) file first.");
+  if(file.size>25*1024*1024)throw new Error("File exceeds the 25 MB limit.");
+  if(/\.docx$/i.test(file.name)){
+   if(!window.mammoth)throw new Error("Word reader could not load. Refresh and retry.");
+   $(statusId).textContent="Reading Word document…";
+   const result=await window.mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
+   if(!result.value.trim())throw new Error("No readable text found in the Word document.");
+   $(textId).value=result.value;invalidateImport();
+   $(statusId).textContent="Word extraction complete. Review text, numbering and answers before previewing.";
+   return;
+  }
+  if(!/\.pdf$/i.test(file.name))throw new Error("Only PDF and .docx files are supported. Save older .doc files as .docx.");
   pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   $(statusId).textContent="Extracting PDF...";
   const text=await parser().extractPDF(file,(page,total)=>{
