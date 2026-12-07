@@ -660,7 +660,18 @@ input[type=text]{
  .exam-layout{grid-template-columns:minmax(0,1fr) 65px;grid-template-rows:minmax(0,1fr)}
 }
 </style>
-<style>@media(min-width:701px) and (pointer:fine){.exam-layout{grid-template-columns:minmax(0,1fr) 80px 220px}.palette-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.palette-button{min-height:38px;font-size:14px}.question-text{line-height:1.45;white-space:pre-line}.question-panel{gap:8px}}</style><link rel="icon" type="image/svg+xml" href="katralix.svg"><style>.header-left{display:flex;align-items:center;gap:8px}.examKx{width:36px;height:36px;flex-shrink:0}.examClock{min-width:0;line-height:1.25}@media(max-width:600px),(orientation:landscape) and (pointer:coarse) and (max-height:600px){.header-left{gap:3px}.examKx{width:20px;height:20px}.examClock{font-size:9px}}</style><style>.examKx{width:64px;height:64px}.header-right{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}.examStudentDetails{min-width:0;text-align:right}.header-right .fullscreen-button{display:grid;place-items:center;flex-shrink:0;width:36px;height:36px;padding:0;background:#263b56}.header-right .fullscreen-button[hidden]{display:none!important}@media(max-width:600px){.examKx{width:34px;height:34px}.header-right{gap:3px}.header-right .fullscreen-button{width:24px;height:24px}.fullscreen-button svg{width:15px;height:15px}.examClock{font-size:8px}}@media(orientation:landscape) and (pointer:coarse) and (max-height:600px){.examKx{width:44px;height:44px}.header-right{gap:5px}.header-right .fullscreen-button{width:28px;height:28px}.fullscreen-button svg{width:17px;height:17px}}</style></head>
+<style>@media(min-width:701px) and (pointer:fine){.exam-layout{grid-template-columns:minmax(0,1fr) 80px 220px}.palette-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.palette-button{min-height:38px;font-size:14px}.question-text{line-height:1.45;white-space:pre-line}.question-panel{gap:8px}}</style><link rel="icon" type="image/svg+xml" href="katralix.svg"><style>.header-left{display:flex;align-items:center;gap:8px}.examKx{width:36px;height:36px;flex-shrink:0}.examClock{min-width:0;line-height:1.25}@media(max-width:600px),(orientation:landscape) and (pointer:coarse) and (max-height:600px){.header-left{gap:3px}.examKx{width:20px;height:20px}.examClock{font-size:9px}}</style><style>.examKx{width:64px;height:64px}.header-right{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}.examStudentDetails{min-width:0;text-align:right}.header-right .fullscreen-button{display:grid;place-items:center;flex-shrink:0;width:36px;height:36px;padding:0;background:#263b56}.header-right .fullscreen-button[hidden]{display:none!important}@media(max-width:600px){.examKx{width:34px;height:34px}.header-right{gap:3px}.header-right .fullscreen-button{width:24px;height:24px}.fullscreen-button svg{width:15px;height:15px}.examClock{font-size:8px}}@media(orientation:landscape) and (pointer:coarse) and (max-height:600px){.examKx{width:44px;height:44px}.header-right{gap:5px}.header-right .fullscreen-button{width:28px;height:28px}.fullscreen-button svg{width:17px;height:17px}}</style><style>
+#questionPanel{container-type:inline-size}
+#questionImageBox{margin:12px 0;min-width:0}
+#questionImageBox img{display:block;max-width:100%;max-height:360px;object-fit:contain;margin:auto}
+#questionImageButton{display:block;width:100%;border:1px solid #dce3ec;background:white;border-radius:8px;padding:8px}
+#questionImageBox small{display:block;text-align:center;color:#64748b;margin-top:5px}
+@container (min-width:440px){#questionImageBox.side{float:right;width:42%;margin:0 0 12px 16px}}
+#questionOptions{clear:both}
+#questionImageZoom{position:fixed;inset:0;z-index:9999;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;gap:10px}
+#questionImageZoom img{max-width:96vw;max-height:82dvh;object-fit:contain}
+#questionImageZoom button{padding:10px 18px;border-radius:8px;border:0}
+</style></head>
 
 <body>
 
@@ -822,6 +833,7 @@ input[type=text]{
 
    <div id="questionNumber" class="question-number"></div>
 
+   <div id="questionImageBox" hidden><button id="questionImageButton" type="button" aria-label="Enlarge question image" hidden><img id="questionImage" alt="Question diagram"></button><small id="questionImageHint" aria-live="polite"></small><button id="questionImageRetry" type="button" hidden>Retry image</button></div>
    <div id="questionText" class="question-text" tabindex="0" aria-label="Question and statements"></div>
 
    <div class="options-heading">Options</div>
@@ -1123,6 +1135,7 @@ function formatIST(value){
 }
 
 function showPage(id){
+ if(id!=="examPage"){++imageRequestVersion;imageQuestionId=null;closeQuestionZoom();$("questionImage").removeAttribute("src");}
  if(id!=="examPage"){try{screen.orientation?.unlock?.();}catch{}}
 
  [
@@ -1698,6 +1711,35 @@ function getOptions(question){
 
 }
 
+let imageRequestVersion=0,imageQuestionId=null;
+const zoom=document.createElement("div");
+zoom.id="questionImageZoom";zoom.hidden=true;zoom.setAttribute("role","dialog");zoom.setAttribute("aria-modal","true");zoom.setAttribute("aria-label","Enlarged question image");
+const zoomClose=document.createElement("button");zoomClose.type="button";zoomClose.textContent="Close image ×";
+const zoomImage=document.createElement("img");zoomImage.alt="Enlarged question diagram";zoom.append(zoomClose,zoomImage);document.body.append(zoom);
+function closeQuestionZoom(){zoom.hidden=true;zoomImage.removeAttribute("src");}
+zoomClose.onclick=()=>{closeQuestionZoom();$("questionImageButton").focus();};
+zoom.onclick=e=>{if(e.target===zoom)closeQuestionZoom();};
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!zoom.hidden)closeQuestionZoom();});
+$("questionImageButton").onclick=()=>{zoomImage.src=$("questionImage").src;zoom.hidden=false;zoomClose.focus();};
+$("questionImageRetry").onclick=()=>{imageQuestionId=null;renderQuestionImage(questions[current]);};
+async function renderQuestionImage(q){
+ if(imageQuestionId===q.id)return;
+ imageQuestionId=q.id;const version=++imageRequestVersion;closeQuestionZoom();
+ const box=$("questionImageBox"),img=$("questionImage"),btn=$("questionImageButton"),hint=$("questionImageHint"),retry=$("questionImageRetry");
+ $("questionText").before(box);box.classList.remove("side");img.removeAttribute("src");btn.hidden=true;retry.hidden=true;box.hidden=!q.has_image;
+ if(!q.has_image)return;
+ hint.textContent="Loading image…";
+ try{
+  const data=await api("image",{token,question_id:q.id});
+  if(version!==imageRequestVersion)return;
+  img.src=data.image_url;await img.decode();
+  if(version!==imageRequestVersion)return;
+  const ratio=img.naturalWidth/img.naturalHeight;
+  if(ratio>=0.75&&ratio<=1.4)box.classList.add("side");
+  else $("questionText").after(box);
+  btn.hidden=false;hint.textContent="Tap image to enlarge";
+ }catch{if(version===imageRequestVersion){hint.textContent="Image could not be loaded.";retry.hidden=false;}}
+}
 function renderQuestion(){
 
  const q=questions[current];
@@ -1713,6 +1755,7 @@ function renderQuestion(){
   "Question "+(q.question_no??current+1);
 
  $("questionText").textContent=q.question;
+ renderQuestionImage(q);
 
  const options=getOptions(q);
 
