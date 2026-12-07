@@ -41,12 +41,13 @@
   }
 
   function toLetter(value) {
-    return /^[1-4]$/.test(value) ? LETTERS[Number(value)-1] : value.toUpperCase();
+    const roman = ["I", "II", "III", "IV"].indexOf(value.toUpperCase());
+    return roman >= 0 ? LETTERS[roman] : /^[1-4]$/.test(value) ? LETTERS[Number(value)-1] : value.toUpperCase();
   }
 
   function optionStart(line) {
     const match = line.match(
-      /^(?:\(([a-d1-4])\)|([a-d])[.)])\s*(.*)$/i
+      /^(?:\(((?:iv|iii|ii|i|[a-d1-4]))\)|((?:iv|iii|ii|i|[a-d]))[.)])\s*(.*)$/i
     );
 
     if (!match) return null;
@@ -59,7 +60,7 @@
 
   function answerLine(line) {
     const match = line.match(
-      /^(?:correct\s+answer|answer|ans\.?|விடை|பதில்|சரியான\s+விடை)\s*[:.\-]?\s*\(?([a-d1-4])\)?\s*$/i
+      /^(?:correct\s+answer|answer|ans\.?|விடை|பதில்|சரியான\s+விடை)\s*[:.\-]?\s*\(?((?:iv|iii|ii|i|[a-d1-4]))\)?\s*$/i
     );
 
     return match ? toLetter(match[1]) : "";
@@ -80,7 +81,7 @@
     const source = normalize(text);
 
     const pattern =
-      /(?:^|[\s,;|])(?:Q\s*)?\(?(\d{1,4})\)?\s*[.):=\-–]?\s*\(?([a-d1-4])\)?(?=$|[\s,;|.])/gi;
+      /(?:^|[\s,;|])(?:Q\s*)?\(?(\d{1,4})\)?\s*[.):=\-–]?\s*\(?((?:iv|iii|ii|i|[a-d1-4]))\)?(?=$|[\s,;|.])/gi;
 
     let match;
 
@@ -110,7 +111,7 @@
     return text.split("\n").map(line => {
       const markers = [
         ...line.matchAll(
-          /(?:^|\s)(?:\(([a-d1-4])\)|([a-d])[.)])(?=\s|$)/gi
+          /(?:^|\s)(?:\(((?:iv|iii|ii|i|[a-d1-4]))\)|((?:iv|iii|ii|i|[a-d]))[.)])(?=\s|$)/gi
         )
       ];
 
@@ -129,7 +130,7 @@
       if (!ordered) return line;
 
       return line.replace(
-        /(?:^|\s)(?:\(([a-d1-4])\)|([a-d])[.)])(?=\s|$)/gi,
+        /(?:^|\s)(?:\(((?:iv|iii|ii|i|[a-d1-4]))\)|((?:iv|iii|ii|i|[a-d]))[.)])(?=\s|$)/gi,
         (_, a, b) => "\n(" + (a || b) + ")"
       );
     }).join("\n");
