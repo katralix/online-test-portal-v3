@@ -978,7 +978,7 @@ function renderWorkspaceReport(){const host=$("workspaceReportRows");if(!host)re
 function exportWorkspaceReport(excel){try{const e=exams.find(x=>x.id===workspaceExamId),rows=workspaceReportData();if(!e||!rows.length)throw new Error("No submitted results to export.");const name="Katralix-"+e.slug+"-Results";if(excel){const sheet=XLSX.utils.aoa_to_sheet([[school.name],[e.title],["Completed submissions",rows.length],[],workspaceReportHeaders,...rows]);sheet["!cols"]=[8,28,18,12,12,12,15,28].map(wch=>({wch}));const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Results");XLSX.writeFile(book,name+".xlsx");}else{const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:"landscape"});doc.setFontSize(16);doc.text(school.name,14,16);doc.setFontSize(11);doc.text(e.title,14,24);doc.text("Completed submissions: "+rows.length,14,31);doc.autoTable({startY:37,head:[workspaceReportHeaders],body:rows,styles:{fontSize:9},headStyles:{fillColor:[20,38,61]}});doc.save(name+".pdf");}}catch(error){notify(error.message,true);}}
 async function toggleSheet(id){
  const e=exams.find(x=>x.id===id); if(!e)return;
- if(!confirm(e.release_answer_sheet?'Withdraw access to answer sheets?':'Authorize answer sheets? Students can access them only after global closure and finalization.'))return;
+ if(!confirm(e.release_answer_sheet?'Withdraw access to answer sheets?':(e.access_type==='public'?'Authorize answer sheets immediately after individual submission? Other candidates may still be taking the exam.':'Authorize answer sheets? Students can access them only after global closure and finalization.')))return;
  try{const {data,error}=await db.from('tests').update({release_answer_sheet:!e.release_answer_sheet}).eq('id',id).eq('school_id',school.id).select('id').single();check(error);if(!data)throw new Error('Update denied');await refreshAll();notify('Answer sheet setting updated.');}catch(error){notify(error.message,true);}
 }
 function studentLink(id){
@@ -1059,8 +1059,10 @@ async function togglePublish(id){
 
   if(!confirm(e.published?"Unpublish this examination? If any candidate has started, it cannot be republished.":"Publish this examination?"))return;
 
+  const publication={published:!e.published};
+  if(!e.published&&e.access_type==="public")publication.release_answer_sheet=confirm("Authorize answer sheet downloads immediately after individual submission? Other candidates may still be taking the exam. OK = authorize; Cancel = publish without authorization.");
   const {error}=await db.from("tests")
-   .update({published:!e.published})
+   .update(publication)
    .eq("id",id)
    .eq("school_id",school.id);
 
