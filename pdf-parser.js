@@ -40,25 +40,29 @@
     };
   }
 
+  function toLetter(value) {
+    return /^[1-4]$/.test(value) ? LETTERS[Number(value)-1] : value.toUpperCase();
+  }
+
   function optionStart(line) {
     const match = line.match(
-      /^(?:\(([a-d])\)|([a-d])[.)])\s*(.*)$/i
+      /^(?:\(([a-d1-4])\)|([a-d])[.)])\s*(.*)$/i
     );
 
     if (!match) return null;
 
     return {
-      letter: (match[1] || match[2]).toUpperCase(),
+      letter: toLetter(match[1] || match[2]),
       text: match[3].trim()
     };
   }
 
   function answerLine(line) {
     const match = line.match(
-      /^(?:correct\s+answer|answer|ans\.?|விடை|பதில்|சரியான\s+விடை)\s*[:.\-]?\s*\(?([a-d])\)?\s*$/i
+      /^(?:correct\s+answer|answer|ans\.?|விடை|பதில்|சரியான\s+விடை)\s*[:.\-]?\s*\(?([a-d1-4])\)?\s*$/i
     );
 
-    return match ? match[1].toUpperCase() : "";
+    return match ? toLetter(match[1]) : "";
   }
 
   function isKeyHeading(line) {
@@ -76,13 +80,14 @@
     const source = normalize(text);
 
     const pattern =
-      /(?:^|[\s,;|])(?:Q\s*)?\(?(\d{1,4})\)?\s*[.):=\-–]?\s*\(?([a-d])\)?(?=$|[\s,;|.])/gi;
+      /(?:^|[\s,;|])(?:Q\s*)?\(?(\d{1,4})\)?\s*[.):=\-–]?\s*\(?([a-d1-4])\)?(?=$|[\s,;|.])/gi;
 
     let match;
 
     while ((match = pattern.exec(source)) !== null) {
+      if (/^[1-4]$/.test(match[2]) && !/[\s.):=\-–(]/.test(match[0].trim().replace(/^Q\s*/i, "").replace(/^\(?\d+/, ""))) continue;
       const number = Number(match[1]);
-      const letter = match[2].toUpperCase();
+      const letter = toLetter(match[2]);
 
       if (answers[number] && answers[number] !== letter) {
         conflicts.add(number);
@@ -105,12 +110,12 @@
     return text.split("\n").map(line => {
       const markers = [
         ...line.matchAll(
-          /(?:^|\s)(?:\(([a-d])\)|([a-d])[.)])(?=\s|$)/gi
+          /(?:^|\s)(?:\(([a-d1-4])\)|([a-d])[.)])(?=\s|$)/gi
         )
       ];
 
       const letters = markers.map(
-        m => (m[1] || m[2]).toUpperCase()
+        m => toLetter(m[1] || m[2])
       );
 
       const ordered =
@@ -124,7 +129,7 @@
       if (!ordered) return line;
 
       return line.replace(
-        /(?:^|\s)(?:\(([a-d])\)|([a-d])[.)])(?=\s|$)/gi,
+        /(?:^|\s)(?:\(([a-d1-4])\)|([a-d])[.)])(?=\s|$)/gi,
         (_, a, b) => "\n(" + (a || b) + ")"
       );
     }).join("\n");
