@@ -695,6 +695,19 @@ input[type=text]{
 #questionContent #questionText{flex-shrink:1}
 #questionContent #questionOptions{flex-shrink:1}
 @media(max-width:600px) and (orientation:portrait){#questionPanel #questionImageBox img{max-height:min(120px,20dvh)}}
+</style><style>
+#questionTable[hidden]{display:none!important}
+#questionTable{flex:0 1 auto;min-height:0;max-height:28dvh;overflow:auto;overscroll-behavior:contain;min-width:0}
+#questionTable table{border-collapse:collapse;width:100%;font-size:clamp(12px,1.5vw,17px)}
+#questionTable td,#questionTable th{border:1px solid #94a3b8;padding:5px 8px;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;min-width:65px}
+#questionTable th{background:#e2e8f0}
+@container (min-width:440px){
+#questionPanel:has(#questionImageBox.side:not([hidden])) #questionContent:has(#questionTable:not([hidden])){grid-template-rows:minmax(0,auto) minmax(0,auto) auto minmax(0,auto)}
+#questionContent:has(#questionImageBox.side:not([hidden])):has(#questionTable:not([hidden])) #questionImageBox.side{grid-row:1/span 4}
+#questionContent:has(#questionImageBox.side:not([hidden])) #questionTable{grid-column:1;grid-row:2}
+#questionContent:has(#questionImageBox.side:not([hidden])):has(#questionTable:not([hidden])) .options-heading{grid-row:3}
+#questionContent:has(#questionImageBox.side:not([hidden])):has(#questionTable:not([hidden])) #questionOptions{grid-row:4}
+}
 </style></head>
 
 <body>
@@ -860,6 +873,7 @@ input[type=text]{
    <div id="questionContent"><div id="questionImageBox" hidden><button id="questionImageButton" type="button" aria-label="Enlarge question image" hidden><img id="questionImage" alt="Question diagram"></button><small id="questionImageHint" aria-live="polite"></small><button id="questionImageRetry" type="button" hidden>Retry image</button></div>
    <div id="questionText" class="question-text" tabindex="0" aria-label="Question and statements"></div>
 
+   <div id="questionTable" hidden tabindex="0" aria-label="Question table"></div>
    <div class="options-heading">Options</div>
     <div id="questionOptions" tabindex="0" aria-label="Answer options"></div></div>
 
@@ -1764,6 +1778,12 @@ async function renderQuestionImage(q){
   btn.hidden=false;hint.textContent="Tap image to enlarge";
  }catch{if(version===imageRequestVersion){hint.textContent="Image could not be loaded.";retry.hidden=false;}}
 }
+function renderQuestionTable(t){
+ const box=$("questionTable");box.replaceChildren();box.hidden=true;
+ if(!t||!Array.isArray(t.rows)||!t.rows.length||t.rows.length>20||t.rows.some(r=>!Array.isArray(r)||r.length>8))return;
+ const table=document.createElement("table");const merges=Array.isArray(t.merges)?t.merges.filter(m=>Array.isArray(m)&&m.length===4&&m.every(Number.isInteger)&&m[0]>=0&&m[1]>=0&&m[2]>=m[0]&&m[3]>=m[1]&&m[2]<t.rows.length&&m[3]<t.rows[0].length):[];
+ t.rows.forEach((r,i)=>{const tr=table.insertRow();r.forEach((v,j)=>{const m=merges.find(m=>i>=m[0]&&i<=m[2]&&j>=m[1]&&j<=m[3]);if(m&&(i!==m[0]||j!==m[1]))return;const cell=document.createElement(t.header&&i===0?"th":"td");cell.textContent=typeof v==="string"?v:"";if(m){cell.rowSpan=m[2]-m[0]+1;cell.colSpan=m[3]-m[1]+1;}tr.append(cell);});});box.append(table);box.hidden=false;
+}
 function renderQuestion(){
 
  const q=questions[current];
@@ -1780,6 +1800,7 @@ function renderQuestion(){
 
  $("questionText").textContent=q.question;
  renderQuestionImage(q);
+ renderQuestionTable(q.table_data);
 
  const options=getOptions(q);
 
