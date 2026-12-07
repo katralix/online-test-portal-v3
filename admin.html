@@ -274,7 +274,14 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
 #examForm label{margin-top:8px;margin-bottom:4px}
 @media(max-width:600px){#examPaneSettings .examSettings{grid-template-columns:1fr}}
 </style>
-</head>
+<style>
+.uploadCard{position:relative;border:1px dashed #94a3b8;border-radius:12px;padding:16px;margin:8px 0 14px;background:#f8fafc;color:#172033;display:flex;flex-direction:column;gap:8px}
+.uploadTitle{font-weight:700;font-size:15px}.uploadHint{font-size:12px;color:#64748b}
+.uploadCard input[type=file]{background:white;border:1px solid #cbd5e1;border-radius:8px;padding:7px;width:100%;box-sizing:border-box;font-size:13px}
+.uploadCard input[type=file]::file-selector-button{border:0;border-radius:6px;padding:8px 12px;background:#e2e8f0;color:#172033;font-weight:600;cursor:pointer;margin-right:10px}
+.uploadCard .uploadClear{align-self:flex-start;font-size:12px;padding:6px 12px;min-height:32px}
+#import .actions{gap:8px;flex-wrap:wrap}
+</style></head>
 
 <body>
 
@@ -369,7 +376,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
  <p id="questionWorkspaceHint" class="notice">Save the examination details first to unlock manual question entry and PDF / bulk question import.</p><div id="v3QuestionWorkspace"></div>
 </section>
 
-<section id="students" class="page" hidden><h1>Students</h1><div class="studentTabs" role="group" aria-label="Student workspace"><button type="button" id="studentTabDirectory" aria-pressed="true" onclick="studentTab('Directory')">Students / Class Workspace</button><button type="button" id="studentTabRegistration" aria-pressed="false" onclick="studentTab('Registration')">Student Registration</button><button type="button" id="studentTabReset" aria-pressed="false" onclick="studentTab('Reset')">Password Reset Requests <span id="resetTabBadge" class="requestBadge" hidden></span></button></div><div id="studentPaneDirectory"><div class="card"><h2>Class Workspace</h2><div id="classWorkspace" class="classWorkspace"></div><div class="row"><div class="field"><label for="directorySectionFilter">Section</label><select id="directorySectionFilter" onchange="renderDirectory()"><option value="">All sections</option></select></div><div class="field"><label for="directorySearch">Search students</label><input id="directorySearch" placeholder="Search name, ID or class" oninput="renderDirectory()"></div></div></div><div class="card" id="studentDirectoryPanel"><h2 id="studentDirectoryTitle">Student Directory</h2><div id="directoryList"></div></div></div><div id="studentPerformance" class="card" hidden><button class="btn secondary" onclick="closePerformance()">← Back to students</button><h1 id="performanceName"></h1><p id="performanceMeta" class="muted"></p><div id="performanceContent"></div></div><div id="studentPaneRegistration" hidden><div class="card" id="studentRegistrationPanel"><h2>Student Registration</h2><div class="actions"><button type="button" class="btn secondary" id="regSingle" onclick="toggleRegistration(false)">Individual registration</button><button type="button" class="btn secondary" id="regBulk" onclick="toggleRegistration(true)">Bulk registration</button></div><form id="studentForm" hidden><input type="hidden" id="studentRowId"><label>Student ID</label><input id="directoryId" maxlength="100" required><label>Full name</label><input id="directoryName" maxlength="150" required><label>Class</label><input id="directoryClass" maxlength="50"><label>Section</label><input id="directorySection" maxlength="50"><label>Roll number</label><input id="directoryRoll" maxlength="100"><div class="actions"><button class="btn" type="submit">Save student</button><button type="button" class="btn secondary" onclick="document.getElementById('studentForm').reset();document.getElementById('studentRowId').value='';document.getElementById('editAccountActions').hidden=true">Clear</button></div></form><div id="editAccountActions" hidden><h3>Account Management</h3><button class="btn secondary" id="editAccountButton">Manage account / Reset password</button> <button class="btn secondary" id="editActiveButton"></button></div><div id="bulkRegistration" hidden><p>Upload Excel or CSV using the template. Keep IDs and roll numbers as text.</p><div class="actions"><button class="btn secondary" onclick="bulkTemplate()">Download Excel template</button></div><label>Student file</label><input type="file" id="bulkFile" accept=".xlsx,.csv"><div class="actions"><button class="btn secondary" id="bulkPreviewBtn" onclick="bulkPreview()">Preview</button><button class="btn success" id="bulkRun" onclick="bulkImport()" disabled>Import students</button><button class="btn secondary" id="bulkDownload" onclick="bulkDownload()" disabled>Download credentials</button></div><p id="bulkStatus" role="status"></p><div class="table-wrap" id="bulkRows"></div></div></div></div><div id="studentPaneReset" hidden><div class="card"><h2>Password reset requests</h2><p class="muted">Verify the student's identity before issuing a new password. Share credentials privately.</p><div class="actions"><button class="btn secondary" id="resetRefresh" onclick="loadResetRequests()">Refresh requests</button></div><p id="resetStatus" role="status"></p><div id="resetCredentials" hidden><p>Copy the new credentials before closing this panel.</p><textarea id="resetCredentialText" readonly rows="4"></textarea><div class="actions"><button class="btn secondary" onclick="copyResetCredentials()">Copy credentials</button><button class="btn secondary" onclick="clearResetCredentials()">Clear credentials</button></div></div><div id="resetRequests"></div></div></div></section>
+<section id="students" class="page" hidden><h1>Students</h1><div class="studentTabs" role="group" aria-label="Student workspace"><button type="button" id="studentTabDirectory" aria-pressed="true" onclick="studentTab('Directory')">Students / Class Workspace</button><button type="button" id="studentTabRegistration" aria-pressed="false" onclick="studentTab('Registration')">Student Registration</button><button type="button" id="studentTabReset" aria-pressed="false" onclick="studentTab('Reset')">Password Reset Requests <span id="resetTabBadge" class="requestBadge" hidden></span></button></div><div id="studentPaneDirectory"><div class="card"><h2>Class Workspace</h2><div id="classWorkspace" class="classWorkspace"></div><div class="row"><div class="field"><label for="directorySectionFilter">Section</label><select id="directorySectionFilter" onchange="renderDirectory()"><option value="">All sections</option></select></div><div class="field"><label for="directorySearch">Search students</label><input id="directorySearch" placeholder="Search name, ID or class" oninput="renderDirectory()"></div></div></div><div class="card" id="studentDirectoryPanel"><h2 id="studentDirectoryTitle">Student Directory</h2><div id="directoryList"></div></div></div><div id="studentPerformance" class="card" hidden><button class="btn secondary" onclick="closePerformance()">← Back to students</button><h1 id="performanceName"></h1><p id="performanceMeta" class="muted"></p><div id="performanceContent"></div></div><div id="studentPaneRegistration" hidden><div class="card" id="studentRegistrationPanel"><h2>Student Registration</h2><div class="actions"><button type="button" class="btn secondary" id="regSingle" onclick="toggleRegistration(false)">Individual registration</button><button type="button" class="btn secondary" id="regBulk" onclick="toggleRegistration(true)">Bulk registration</button></div><form id="studentForm" hidden><input type="hidden" id="studentRowId"><label>Student ID</label><input id="directoryId" maxlength="100" required><label>Full name</label><input id="directoryName" maxlength="150" required><label>Class</label><input id="directoryClass" maxlength="50"><label>Section</label><input id="directorySection" maxlength="50"><label>Roll number</label><input id="directoryRoll" maxlength="100"><div class="actions"><button class="btn" type="submit">Save student</button><button type="button" class="btn secondary" onclick="document.getElementById('studentForm').reset();document.getElementById('studentRowId').value='';document.getElementById('editAccountActions').hidden=true">Clear</button></div></form><div id="editAccountActions" hidden><h3>Account Management</h3><button class="btn secondary" id="editAccountButton">Manage account / Reset password</button> <button class="btn secondary" id="editActiveButton"></button></div><div id="bulkRegistration" hidden><p>Upload Excel or CSV using the template. Keep IDs and roll numbers as text.</p><div class="actions"><button class="btn secondary" onclick="bulkTemplate()">Download Excel template</button></div><label>Student file</label><div class="uploadCard"><div class="uploadTitle">Student spreadsheet</div><div class="uploadHint">XLSX or CSV · Maximum 2 MB</div><input type="file" id="bulkFile" accept=".xlsx,.csv"><button type="button" class="btn secondary uploadClear" onclick="clearStudentImport()">Clear file</button></div><div class="actions"><button class="btn secondary" id="bulkPreviewBtn" onclick="bulkPreview()">Preview</button><button class="btn success" id="bulkRun" onclick="bulkImport()" disabled>Import students</button><button class="btn secondary" id="bulkDownload" onclick="bulkDownload()" disabled>Download credentials</button></div><p id="bulkStatus" role="status"></p><div class="table-wrap" id="bulkRows"></div></div></div></div><div id="studentPaneReset" hidden><div class="card"><h2>Password reset requests</h2><p class="muted">Verify the student's identity before issuing a new password. Share credentials privately.</p><div class="actions"><button class="btn secondary" id="resetRefresh" onclick="loadResetRequests()">Refresh requests</button></div><p id="resetStatus" role="status"></p><div id="resetCredentials" hidden><p>Copy the new credentials before closing this panel.</p><textarea id="resetCredentialText" readonly rows="4"></textarea><div class="actions"><button class="btn secondary" onclick="copyResetCredentials()">Copy credentials</button><button class="btn secondary" onclick="clearResetCredentials()">Clear credentials</button></div></div><div id="resetRequests"></div></div></div></section>
 <section id="exams" class="page" hidden>
 <div id="examDirectory"><h1>Examinations</h1><div class="card"><div class="actions"><button class="btn secondary" onclick="refreshAll()">Refresh</button></div><div class="row"><div class="field"><label>Search examinations</label><input id="examSearch" oninput="renderExams()" placeholder="Name or class"></div><div class="field"><label>Status</label><select id="examStatusFilter" onchange="renderExams()"><option value="">All exams</option><option>Upcoming</option><option>Ongoing</option><option>Completed</option><option>Draft</option><option>Published</option></select></div></div><div id="examList"></div></div></div>
 <div id="examWorkspace" hidden><button class="btn secondary" onclick="closeExamWorkspace()">← Back to Examinations</button><div class="examTitleRow"><h1 id="workspaceTitle"></h1><span id="workspaceStatus" class="examState"></span></div><div id="workspaceMeta" class="workspaceDetails"></div><div id="examWorkspaceTabs" class="studentTabs" role="group" aria-label="Examination workspace"><button type="button" id="examTabOverview" aria-pressed="true" onclick="examTab('Overview')">Overview</button><button type="button" id="examTabStudents" aria-pressed="false" onclick="examTab('Students')">Students</button><button type="button" id="examTabQuestions" aria-pressed="false" onclick="examTab('Questions')">Questions</button><button type="button" id="examTabAnalytics" aria-pressed="false" onclick="examTab('Analytics')">Analytics</button><button type="button" id="examTabSettings" aria-pressed="false" onclick="examTab('Settings')">Settings</button></div><div id="examPaneOverview" class="card"></div><div id="examPaneStudents" class="card" hidden></div><div id="examPaneQuestions" hidden><div id="examQuestionHost"></div></div><div id="examPaneAnalytics" class="card" hidden></div><div id="examPaneSettings" class="card" hidden></div></div></section>
@@ -394,7 +401,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
   <select id="importTest"></select>
 
   <label>Upload PDF Question Paper</label>
-  <input type="file" id="pdfFile" accept=".pdf,application/pdf">
+  <div class="uploadCard"><div class="uploadTitle">Question paper</div><div class="uploadHint">PDF · Maximum 25 MB</div><input type="file" id="pdfFile" accept=".pdf,application/pdf"><button type="button" class="btn secondary uploadClear" onclick="clearQuestionSource('pdfFile')">Clear file</button></div>
 
   <div class="actions">
    <button class="btn" onclick="extractPDF()">Extract PDF Text</button>
@@ -416,7 +423,7 @@ Answer: C"></textarea>
   </div>
 
   <label>Optional Separate Answer-Key PDF</label>
-   <input type="file" id="keyPDF" accept=".pdf,application/pdf">
+   <div class="uploadCard"><div class="uploadTitle">Answer key</div><div class="uploadHint">Optional PDF · Maximum 25 MB</div><input type="file" id="keyPDF" accept=".pdf,application/pdf"><button type="button" class="btn secondary uploadClear" onclick="clearQuestionSource('keyPDF')">Clear file</button></div>
    <div class="actions"><button class="btn secondary" onclick="extractKeyPDF()">Extract Answer Key</button></div>
    <p id="keyStatus" class="muted"></p>
    <label>Optional Separate Answer Key (extracted or pasted)</label>
@@ -425,7 +432,7 @@ Answer: C"></textarea>
 3. B"></textarea>
 
   <div class="actions">
-   <button class="btn" onclick="previewImport()">Preview Questions</button>
+   <button type="button" class="btn secondary" onclick="clearQuestionImport()">Clear entire import</button><button class="btn" onclick="previewImport()">Preview Questions</button>
    <button class="btn secondary" onclick="reviewAllImported()">Verify All Valid Questions</button>
    <button class="btn success" id="importSave" onclick="saveImportedQuestions()" disabled>Import Reviewed Questions</button>
   </div>
@@ -496,7 +503,7 @@ Answer: C"></textarea>
    <img id="settingsLogo" class="logo-preview" hidden alt="School logo">
 
    <label>Upload School Logo</label>
-   <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp">
+   <div class="uploadCard"><div class="uploadTitle">Institution logo</div><div class="uploadHint">PNG, JPEG or WebP</div><input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp"></div>
 
    <p class="muted">PNG, JPG or WebP. Maximum size: 2 MB.</p>
 
@@ -1253,6 +1260,28 @@ function invalidateImport(){
  $("importSave").disabled=true;
 }
 ["importText","answerKey","importTest","pdfFile","keyPDF"].forEach(id=>$(id).addEventListener(id.endsWith("File")||id==="keyPDF"||id==="importTest"?"change":"input",invalidateImport));
+function clearQuestionSource(id){
+ if(importBusy)return;
+ const isKey=id==="keyPDF";
+ if(!confirm("Clear this file, its extracted text and the current preview? Saved questions will not be deleted."))return;
+ $(id).value="";
+ $(isKey?"answerKey":"importText").value="";
+ $(isKey?"keyStatus":"pdfStatus").textContent="";
+ invalidateImport();
+}
+function clearQuestionImport(){
+ if(importBusy)return;
+ if(!confirm("Clear both files, all pasted text and the unsaved preview? Saved questions will not be deleted."))return;
+ for(const id of ["pdfFile","keyPDF","importText","answerKey"])$(id).value="";
+ for(const id of ["pdfStatus","keyStatus"])$(id).textContent="";
+ invalidateImport();
+ $("importSummary").textContent="Import cleared. Select a new file or paste questions.";
+}
+function clearStudentImport(){
+ if(bulkBusy)return;
+ $("bulkFile").value="";bulkData=[];$("bulkRun").disabled=true;
+ $("bulkRows").replaceChildren();$("bulkStatus").textContent="File cleared. Previously created accounts and downloadable credentials are retained.";
+}
 function setImportBusy(value){
  importBusy=value;
  document.querySelectorAll("#import button,#import input,#import textarea,#import select").forEach(el=>el.disabled=value);
