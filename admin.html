@@ -281,6 +281,20 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .uploadCard input[type=file]::file-selector-button{border:0;border-radius:6px;padding:8px 12px;background:#e2e8f0;color:#172033;font-weight:600;cursor:pointer;margin-right:10px}
 .uploadCard .uploadClear{align-self:flex-start;font-size:12px;padding:6px 12px;min-height:32px}
 #import .actions{gap:8px;flex-wrap:wrap}
+</style><style>
+#import #importTest{display:none!important}
+.importSourceGrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.importQuestionSource,.importKeySource{min-width:0;border:1px solid #dbe2ea;border-radius:12px;padding:14px;background:#fff}
+.importKeySource{padding:10px;display:flex;flex-direction:column}
+.importKeySource .uploadCard{padding:9px;min-width:0}
+.importKeySource .actions .btn{width:100%;font-size:12px;padding:8px}
+.importKeySource #answerKey{flex:1;min-height:180px;resize:vertical}
+#importPreview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+#importPreview>.card{min-width:0;margin:0;padding:14px;overflow-wrap:anywhere}
+#importPreview textarea{min-height:52px;resize:vertical}
+#importPreview textarea:first-of-type{min-height:100px}
+.importPreviewHeading{margin:18px 0 12px}
+@media(max-width:700px){.importSourceGrid,#importPreview{grid-template-columns:minmax(0,1fr)}.importKeySource #answerKey{min-height:120px}}
 </style></head>
 
 <body>
@@ -397,8 +411,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
 <section id="import" class="page" hidden>
  <h1>PDF and Bulk Question Import</h1>
  <div class="card">
-  <label>Select Examination</label>
-  <select id="importTest"></select>
+  <select id="importTest" hidden aria-hidden="true" tabindex="-1"></select>
+  <div class="importSourceGrid"><div class="importQuestionSource">
 
   <label>Upload PDF Question Paper</label>
   <div class="uploadCard"><div class="uploadTitle">Question paper</div><div class="uploadHint">PDF · Maximum 25 MB</div><input type="file" id="pdfFile" accept=".pdf,application/pdf"><button type="button" class="btn secondary uploadClear" onclick="clearQuestionSource('pdfFile')">Clear file</button></div>
@@ -418,18 +432,18 @@ D. Option four
 Answer: C"></textarea>
 
   <div class="notice">
-   Supports numbered questions, (a)–(d) A–D or (1)–(4) options, multiline statements, inline answers, and answer keys headed Answer Key. Review every detected question and answer before importing.
+   Supports numbered questions, (a)–(d) A–D or (1)–(4) or (i)–(iv) options, multiline statements, inline answers, and answer keys headed Answer Key. Review every detected question and answer before importing.
    PDF extraction works with selectable text. Scanned PDFs and complex layouts may require manual correction.
   </div>
 
-  <label>Optional Separate Answer-Key PDF</label>
+  </div><div class="importKeySource"><label>Optional Separate Answer-Key PDF</label>
    <div class="uploadCard"><div class="uploadTitle">Answer key</div><div class="uploadHint">Optional PDF · Maximum 25 MB</div><input type="file" id="keyPDF" accept=".pdf,application/pdf"><button type="button" class="btn secondary uploadClear" onclick="clearQuestionSource('keyPDF')">Clear file</button></div>
    <div class="actions"><button class="btn secondary" onclick="extractKeyPDF()">Extract Answer Key</button></div>
    <p id="keyStatus" class="muted"></p>
    <label>Optional Separate Answer Key (extracted or pasted)</label>
   <textarea id="answerKey" placeholder="1. A
 2. C
-3. B"></textarea>
+3. B"></textarea></div></div>
 
   <div class="actions">
    <button type="button" class="btn secondary" onclick="clearQuestionImport()">Clear entire import</button><button class="btn" onclick="previewImport()">Preview Questions</button>
@@ -441,7 +455,7 @@ Answer: C"></textarea>
   <div id="importIssues" aria-live="polite"></div>
  </div>
 
- <div id="importPreview"></div>
+ <h2 class="importPreviewHeading">Question Preview</h2><div id="importPreview"></div>
 </section>
 
 <section id="results" class="page" hidden>
