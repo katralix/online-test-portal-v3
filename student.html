@@ -654,6 +654,12 @@ input[type=text]{
  .palette-button{min-height:30px}
 }
 </style>
+<style>
+@media(max-width:600px) and (orientation:portrait), (pointer:coarse) and (orientation:portrait) and (max-width:900px){
+ .palette-panel{display:none!important}
+ .exam-layout{grid-template-columns:minmax(0,1fr) 65px;grid-template-rows:minmax(0,1fr)}
+}
+</style>
 </head>
 
 <body>
