@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>School Admin | Examination Portal</title>
+<title>Katralix | School Admin | Examination Portal</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -295,12 +295,12 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
 #importPreview textarea:first-of-type{min-height:100px}
 .importPreviewHeading{margin:18px 0 12px}
 @media(max-width:700px){.importSourceGrid,#importPreview{grid-template-columns:minmax(0,1fr)}.importKeySource #answerKey{min-height:120px}}
-</style><style>.miniReset{width:28px;height:28px;padding:0;border:1px solid #fecaca;border-radius:6px;background:#fff;color:#b91c1c;font-size:18px;cursor:pointer;vertical-align:middle}.pastScores{font-size:12px;color:#64748b}</style></head>
+</style><style>.miniReset{width:28px;height:28px;padding:0;border:1px solid #fecaca;border-radius:6px;background:#fff;color:#b91c1c;font-size:18px;cursor:pointer;vertical-align:middle}.pastScores{font-size:12px;color:#64748b}</style><link rel="icon" type="image/svg+xml" href="katralix.svg"></head>
 
 <body>
 
 <header>
- <div class="enBrand" style="display:flex;align-items:center;gap:7px;color:white;font-weight:800;white-space:nowrap"><svg width="42" height="34" viewBox="0 0 68 52" aria-hidden="true"><path d="M8 8H32V15H15V23H30V30H15V38H32V45H8Z" fill="#fff"/><path d="M30 45V8H37L55 32V8H62V45H55L37 21V45Z" fill="#60a5fa"/></svg><span>Exam<span style="color:#91c5ff">Nova</span></span></div>
+ <div class="enBrand" style="display:flex;align-items:center;gap:7px;color:white;font-weight:800;white-space:nowrap"><img src="katralix.svg" alt="Katralix" width="34" height="34" style="vertical-align:middle;flex-shrink:0"><span><span style="color:#fff">Katral</span><span style="color:#38bdf8">ix</span></span></div>
  <div class="brand schoolIdentity">
   <img id="headerLogo" hidden alt="School logo">
   <div>
@@ -959,7 +959,7 @@ function attemptControls(a){const h=historyFor(a);return '<span class="pastScore
 function archivedReport(id){const rows=attemptHistory.filter(h=>h.test_id===id);return rows.length?'<h3>Archived attempts</h3>'+anaTable(["Student","ID","Score","Submitted","Reset at"],rows.map(h=>[h.student_name,h.student_id,h.score,fmt(h.submitted_at),fmt(h.archived_at)])):"";}
 async function resetAttempt(id){const a=attempts.find(x=>x.id===id);if(!a)return; if(!confirm("Archive score "+a.score+" for "+a.student_name+" and allow a fresh attempt if the exam is open?"))return;try{const {error}=await db.rpc("reset_completed_attempt",{p_attempt:id});check(error);await refreshAll();if(workspaceExamId)renderExamWorkspace();notify("Attempt archived and reset.");}catch(e){notify(e.message,true);}}
 function renderWorkspaceReport(){const host=$("workspaceReportRows");if(!host)return;const q=$("workspaceResultSearch").value.trim().toLowerCase();const rows=workspaceReportData().filter(r=>[r[1],r[2]].some(v=>v.toLowerCase().includes(q)));host.innerHTML=(rows.length?'<div class="table-wrap"><table><thead><tr>'+[...workspaceReportHeaders,"Previous scores / Reset"].map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>{const a=attempts.find(x=>x.test_id===workspaceExamId&&String(x.student_id)===r[2]&&fmt(x.submitted_at)===r[7]);return '<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'<td>'+(a?attemptControls(a):"")+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="muted">No submitted results found.</p>')+archivedReport(workspaceExamId);}
-function exportWorkspaceReport(excel){try{const e=exams.find(x=>x.id===workspaceExamId),rows=workspaceReportData();if(!e||!rows.length)throw new Error("No submitted results to export.");const name="ExamNova-"+e.slug+"-Results";if(excel){const sheet=XLSX.utils.aoa_to_sheet([[school.name],[e.title],["Completed submissions",rows.length],[],workspaceReportHeaders,...rows]);sheet["!cols"]=[8,28,18,12,12,12,15,28].map(wch=>({wch}));const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Results");XLSX.writeFile(book,name+".xlsx");}else{const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:"landscape"});doc.setFontSize(16);doc.text(school.name,14,16);doc.setFontSize(11);doc.text(e.title,14,24);doc.text("Completed submissions: "+rows.length,14,31);doc.autoTable({startY:37,head:[workspaceReportHeaders],body:rows,styles:{fontSize:9},headStyles:{fillColor:[20,38,61]}});doc.save(name+".pdf");}}catch(error){notify(error.message,true);}}
+function exportWorkspaceReport(excel){try{const e=exams.find(x=>x.id===workspaceExamId),rows=workspaceReportData();if(!e||!rows.length)throw new Error("No submitted results to export.");const name="Katralix-"+e.slug+"-Results";if(excel){const sheet=XLSX.utils.aoa_to_sheet([[school.name],[e.title],["Completed submissions",rows.length],[],workspaceReportHeaders,...rows]);sheet["!cols"]=[8,28,18,12,12,12,15,28].map(wch=>({wch}));const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Results");XLSX.writeFile(book,name+".xlsx");}else{const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:"landscape"});doc.setFontSize(16);doc.text(school.name,14,16);doc.setFontSize(11);doc.text(e.title,14,24);doc.text("Completed submissions: "+rows.length,14,31);doc.autoTable({startY:37,head:[workspaceReportHeaders],body:rows,styles:{fontSize:9},headStyles:{fillColor:[20,38,61]}});doc.save(name+".pdf");}}catch(error){notify(error.message,true);}}
 async function toggleSheet(id){
  const e=exams.find(x=>x.id===id); if(!e)return;
  if(!confirm(e.release_answer_sheet?'Withdraw access to answer sheets?':'Authorize answer sheets? Students can access them only after global closure and finalization.'))return;
