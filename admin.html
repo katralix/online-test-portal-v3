@@ -557,6 +557,15 @@ Answer: C"></textarea>
 
    <label>Question</label>
    <textarea id="qText" required></textarea>
+   <fieldset style="margin:12px 0;padding:12px;border:1px solid #cbd5e1;border-radius:10px">
+    <legend>Question image (optional)</legend>
+    <label for="qImageFile">Add or replace image</label>
+    <input id="qImageFile" type="file" accept="image/png,image/jpeg,image/webp">
+    <p class="muted">PNG, JPEG or WebP · Maximum 2 MB</p>
+    <img id="qImagePreview" alt="Question image preview" hidden style="max-width:100%;max-height:240px;object-fit:contain">
+    <p id="qImageStatus" aria-live="polite"></p>
+    <button id="qImageRemove" class="btn secondary" type="button" hidden>Remove image</button>
+   </fieldset>
 
    <label id="qLabelA">Option A</label>
    <textarea id="qA" rows="1" required></textarea>
@@ -1139,6 +1148,57 @@ function renderQuestions(){
  `).join("")||"<div class=\"card\">No questions added yet.</div>";
 }
 
+let qImagePath=null,qImageFile=null,qImageChanged=false,qImageObjectUrl=null,qImageVersion=0,qImageSaving=false;
+function clearImagePreview(){
+ if(qImageObjectUrl)URL.revokeObjectURL(qImageObjectUrl);
+ qImageObjectUrl=null;
+ $("qImagePreview").removeAttribute("src");
+ $("qImagePreview").hidden=true;
+}
+function showImagePreview(url){
+ $("qImagePreview").src=url;
+ $("qImagePreview").hidden=false;
+}
+function resetQuestionImage(path){
+ const version=++qImageVersion;
+ clearImagePreview();
+ qImagePath=path||null;qImageFile=null;qImageChanged=false;
+ $("qImageFile").value="";
+ $("qImageRemove").hidden=!qImagePath;
+ $("qImageStatus").textContent=qImagePath?"Loading saved image…":"No image attached.";
+ if(!qImagePath)return;
+ if(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(qImagePath)){
+  showImagePreview(qImagePath);$("qImageStatus").textContent="Saved image";return;
+ }
+ if(!qImagePath.startsWith(school.id+"/"+editingTestId+"/")){
+  $("qImageStatus").textContent="Existing image cannot be previewed.";return;
+ }
+ db.storage.from("question-images").createSignedUrl(qImagePath,300).then(({data,error})=>{
+  if(version!==qImageVersion)return;
+  if(error){$("qImageStatus").textContent="Unable to load saved image.";return;}
+  showImagePreview(data.signedUrl);$("qImageStatus").textContent="Saved image";
+ }).catch(()=>{if(version===qImageVersion)$("qImageStatus").textContent="Unable to load saved image.";});
+}
+$("qImageFile").addEventListener("change",async ()=>{
+ const f=$("qImageFile").files[0];if(!f||qImageSaving)return;
+ const version=++qImageVersion;
+ if(!["image/png","image/jpeg","image/webp"].includes(f.type)||f.size>2097152||!f.size){
+  $("qImageFile").value="";$("qImageStatus").textContent="Choose PNG, JPEG or WebP up to 2 MB.";return;
+ }
+ const url=URL.createObjectURL(f);
+ try{
+  const im=new Image();im.src=url;await im.decode();
+  if(version!==qImageVersion){URL.revokeObjectURL(url);return;}
+  clearImagePreview();qImageObjectUrl=url;qImageFile=f;qImageChanged=true;
+  showImagePreview(url);$("qImageRemove").hidden=false;
+  $("qImageStatus").textContent=im.naturalWidth+" × "+im.naturalHeight+" px · Ready to save";
+ }catch{URL.revokeObjectURL(url);if(version===qImageVersion){$("qImageFile").value="";$("qImageStatus").textContent="Invalid image file.";}}
+});
+$("qImageRemove").addEventListener("click",()=>{
+ if(qImageSaving)return;
+ ++qImageVersion;clearImagePreview();qImagePath=null;qImageFile=null;qImageChanged=true;
+ $("qImageFile").value="";$("qImageRemove").hidden=true;$("qImageStatus").textContent="Image will be removed when saved.";
+});
 async function openQuestionEditor(id=null){
  try{
   editingTestId=$("questionTest").value;
@@ -1170,6 +1230,7 @@ async function openQuestionEditor(id=null){
    $("qExplanation").value=q.explanation||"";
   }
 
+  resetQuestionImage(id?questions.find(x=>x.id===id)?.image_data:null);
   $("questionModal").hidden=false;
 
  }catch(error){
@@ -1178,6 +1239,8 @@ async function openQuestionEditor(id=null){
 }
 
 function closeQuestionEditor(){
+ if(qImageSaving)return;
+ ++qImageVersion;clearImagePreview();
  $("questionModal").hidden=true;
 }
 
@@ -1205,6 +1268,19 @@ $("questionForm").addEventListener("submit",async event=>{
    throw new Error("Question and all four options are required.");
   }
 
+  qImageSaving=true;
+  $("qImageFile").disabled=true;$("qImageRemove").disabled=true;
+  ++qImageVersion;
+  if(qImageChanged){
+   if(qImageFile){
+    const ext={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"}[qImageFile.type];
+    const path=school.id+"/"+testId+"/"+crypto.randomUUID()+"."+ext;
+    const upload=await db.storage.from("question-images").upload(path,qImageFile,{contentType:qImageFile.type,upsert:false});
+    check(upload.error);
+    qImagePath=path;qImageFile=null;
+   }
+   payload.image_data=qImagePath;
+  }
   let response;
 
   if(id){
@@ -1222,6 +1298,7 @@ $("questionForm").addEventListener("submit",async event=>{
   }
 
   check(response.error);
+  qImageSaving=false;
   closeQuestionEditor();
   await loadQuestions();
   notify("Question saved.");
@@ -1230,6 +1307,7 @@ $("questionForm").addEventListener("submit",async event=>{
   notify(error.message,true);
 
  }finally{
+  qImageSaving=false;$("qImageFile").disabled=false;$("qImageRemove").disabled=false;
   button.disabled=false;
  }
 });
