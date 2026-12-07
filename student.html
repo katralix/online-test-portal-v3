@@ -1352,7 +1352,15 @@ async function init(){
 
    token=saved.token;
 
-   const resumed=await api("resume",{token});
+   let resumed;
+   try {
+    resumed=await api("resume",{token});
+   } catch(error) {
+    if(!/^examination session not found[.!]?$/i.test(String(error.message).trim()))throw error;
+    localStorage.removeItem(storageKey);
+    token=null;
+    return init();
+   }
 
    applyDetails(resumed);
 
