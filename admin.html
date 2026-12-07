@@ -295,7 +295,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
 #importPreview textarea:first-of-type{min-height:100px}
 .importPreviewHeading{margin:18px 0 12px}
 @media(max-width:700px){.importSourceGrid,#importPreview{grid-template-columns:minmax(0,1fr)}.importKeySource #answerKey{min-height:120px}}
-</style></head>
+</style><style>.miniReset{width:28px;height:28px;padding:0;border:1px solid #fecaca;border-radius:6px;background:#fff;color:#b91c1c;font-size:18px;cursor:pointer;vertical-align:middle}.pastScores{font-size:12px;color:#64748b}</style></head>
 
 <body>
 
@@ -494,7 +494,7 @@ Answer: C"></textarea>
      <th>Correct</th>
      <th>Wrong</th>
      <th>Unanswered</th>
-     <th>Submitted</th><th>Rank card</th>
+     <th>Submitted</th><th>Rank card</th><th>Previous scores / Reset</th>
     </tr>
    </thead>
    <tbody id="resultRows"></tbody>
@@ -605,7 +605,7 @@ const db = window.supabase.createClient(
 let school = null;
 let profile = null;
 let exams = [];
-let attempts = [];
+let attempts = [], attemptHistory = [];
 let questions = [];
 let imported = [];
 let resultData = [];
@@ -782,6 +782,7 @@ async function refreshAll(){
   );
 
   attempts=attempts.filter(a=>a.submitted_at);
+  attemptHistory=await fetchAll("attempt_history",q=>q.select("id,school_id,test_id,student_id,student_name,score,submitted_at,archived_at").eq("school_id",school.id).order("submitted_at").order("id"));
 
   fillSelectors();
   renderDashboard();
@@ -953,7 +954,11 @@ $("examPaneAnalytics").innerHTML='<h2>Examination Report</h2>'+stats([["Complete
 $("examPaneSettings").innerHTML=`<h2>Examination Publication</h2><p class="muted">Access: ${esc(e.access_type||"legacy")}</p><div class="examSettings"><button class="btn secondary" onclick="copyLink('${id}')">Copy exam link</button><button class="btn secondary" onclick="openStudent('${id}')">Open exam</button><button class="btn secondary" onclick="editExam('${id}')">Edit examination / schedule</button><button class="btn ${e.published?"danger":"success"}" onclick="togglePublish('${id}')" ${state==="Completed"?"disabled":""}>${e.published?"Unpublish":"Publish"} examination</button><button class="btn secondary" onclick="toggleSheet('${id}')">${e.release_answer_sheet?"Withdraw":"Authorize"} answer sheets</button><button class="btn danger" onclick="deleteExam('${id}')">Delete examination</button></div>`;}
 function workspaceReportData(){const e=exams.find(x=>x.id===workspaceExamId);if(!e)return [];const rows=attempts.filter(a=>a.test_id===e.id).sort((a,b)=>Number(b.score)-Number(a.score)||Date.parse(a.submitted_at)-Date.parse(b.submitted_at));let rank=0,last=null;return rows.map((a,i)=>{const s=Number(a.score);if(i===0||s!==last)rank=i+1;last=s;return [rank,String(a.student_name||""),String(a.student_id||""),s,Number(a.correct),Number(a.wrong),Number(a.unanswered),fmt(a.submitted_at)];});}
 const workspaceReportHeaders=["Rank","Student Name","Student ID","Score","Correct","Wrong","Unanswered","Submitted (IST)"];
-function renderWorkspaceReport(){const host=$("workspaceReportRows");if(!host)return;const q=$("workspaceResultSearch").value.trim().toLowerCase();const rows=workspaceReportData().filter(r=>[r[1],r[2]].some(v=>v.toLowerCase().includes(q)));host.innerHTML=rows.length?anaTable(workspaceReportHeaders,rows):'<p class="muted">No submitted results found.</p>';}
+function historyFor(a){return attemptHistory.filter(h=>h.test_id===a.test_id&&String(h.student_id).trim().toLowerCase()===String(a.student_id).trim().toLowerCase());}
+function attemptControls(a){const h=historyFor(a);return '<span class="pastScores">'+esc(h.map(x=>x.score).join(", ")||"—")+'</span> <button type="button" class="miniReset" title="Archive and reset attempt" aria-label="Archive and reset attempt" onclick="resetAttempt(\''+esc(a.id)+'\')">↻</button>';}
+function archivedReport(id){const rows=attemptHistory.filter(h=>h.test_id===id);return rows.length?'<h3>Archived attempts</h3>'+anaTable(["Student","ID","Score","Submitted","Reset at"],rows.map(h=>[h.student_name,h.student_id,h.score,fmt(h.submitted_at),fmt(h.archived_at)])):"";}
+async function resetAttempt(id){const a=attempts.find(x=>x.id===id);if(!a)return; if(!confirm("Archive score "+a.score+" for "+a.student_name+" and allow a fresh attempt if the exam is open?"))return;try{const {error}=await db.rpc("reset_completed_attempt",{p_attempt:id});check(error);await refreshAll();if(workspaceExamId)renderExamWorkspace();notify("Attempt archived and reset.");}catch(e){notify(e.message,true);}}
+function renderWorkspaceReport(){const host=$("workspaceReportRows");if(!host)return;const q=$("workspaceResultSearch").value.trim().toLowerCase();const rows=workspaceReportData().filter(r=>[r[1],r[2]].some(v=>v.toLowerCase().includes(q)));host.innerHTML=(rows.length?'<div class="table-wrap"><table><thead><tr>'+[...workspaceReportHeaders,"Previous scores / Reset"].map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>{const a=attempts.find(x=>x.test_id===workspaceExamId&&String(x.student_id)===r[2]&&fmt(x.submitted_at)===r[7]);return '<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'<td>'+(a?attemptControls(a):"")+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="muted">No submitted results found.</p>')+archivedReport(workspaceExamId);}
 function exportWorkspaceReport(excel){try{const e=exams.find(x=>x.id===workspaceExamId),rows=workspaceReportData();if(!e||!rows.length)throw new Error("No submitted results to export.");const name="ExamNova-"+e.slug+"-Results";if(excel){const sheet=XLSX.utils.aoa_to_sheet([[school.name],[e.title],["Completed submissions",rows.length],[],workspaceReportHeaders,...rows]);sheet["!cols"]=[8,28,18,12,12,12,15,28].map(wch=>({wch}));const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Results");XLSX.writeFile(book,name+".xlsx");}else{const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:"landscape"});doc.setFontSize(16);doc.text(school.name,14,16);doc.setFontSize(11);doc.text(e.title,14,24);doc.text("Completed submissions: "+rows.length,14,31);doc.autoTable({startY:37,head:[workspaceReportHeaders],body:rows,styles:{fontSize:9},headStyles:{fillColor:[20,38,61]}});doc.save(name+".pdf");}}catch(error){notify(error.message,true);}}
 async function toggleSheet(id){
  const e=exams.find(x=>x.id===id); if(!e)return;
@@ -1497,9 +1502,9 @@ function renderResults(){
    <td>${esc(a.correct)}</td>
    <td>${esc(a.wrong)}</td>
    <td>${esc(a.unanswered)}</td>
-   <td>${esc(fmt(a.submitted_at))}</td><td><button class="btn secondary" onclick="openRankCard(${i})">Rank card</button></td>
+   <td>${esc(fmt(a.submitted_at))}</td><td><button class="btn secondary" onclick="openRankCard(${i})">Rank card</button></td><td>${attemptControls(a)}</td>
   </tr>
- `).join("")||'<tr><td colspan="9">No submitted results found.</td></tr>';
+ `).join("")||'<tr><td colspan="10">No submitted results found.</td></tr>';
 }
 
 
