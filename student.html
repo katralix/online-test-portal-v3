@@ -1061,6 +1061,8 @@ input[type=text]{
    <button class="btn" onclick="window.print()">
     Print / Save Result
    </button>
+   <button class="btn" id="downloadSheet" hidden>Download Answer Sheet</button>
+   <p id="sheetMessage" role="status"></p>
   </div>
 
  </div>
@@ -2221,6 +2223,19 @@ async function submitExam(automatic=false){
 
 }
 
+async function downloadAnswerSheet(id){
+ const b=$("downloadSheet");b.disabled=true;$("sheetMessage").textContent="Preparing answer sheet…";
+ try{
+ const {data:{session}}=await candidateAuth.auth.getSession();if(!session)throw Error("Sign in again to download.");
+ const response=await fetch(window.APP_CONFIG.SUPABASE_URL.replace(/\/$/,"")+"/functions/v1/candidate-api",{method:"POST",headers:{"Content-Type":"application/json",apikey:apiKey,Authorization:"Bearer "+session.access_token},body:JSON.stringify({action:"sheet",session_id:id}),cache:"no-store"});
+ const d=await response.json();if(!response.ok)throw Error(d.error||"Answer sheet unavailable.");
+ const label=l=>d.tamil_option_labels?({A:"அ",B:"ஆ",C:"இ",D:"ஈ"}[l]||l):l;
+ const lines=[d.title,d.school,d.name+" | "+d.student_id,"Score: "+d.score,""];
+ for(const q of d.questions){lines.push(q.number+". "+q.question,...Object.entries(q.options||{}).map(([k,v])=>label(Array.isArray(q.options)?"ABCD"[Number(k)]:k)+". "+v),"Selected: "+(label(q.selected)||"Unanswered")+" | Correct: "+label(q.correct)+" | Marks: "+q.marks,q.explanation||"","");}
+ const html='<!doctype html><html><head><meta charset="utf-8"><title>Answer sheet</title><style>body{font:16px Arial,sans-serif;max-width:850px;margin:30px auto;padding:16px}pre{white-space:pre-wrap;font:inherit;line-height:1.6}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Print / Save PDF</button><pre>'+esc(lines.join("\n"))+'</pre></body></html>';
+ const url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="Katralix-answer-sheet.html";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);$("sheetMessage").textContent="Answer sheet downloaded. Open it to print or save as PDF.";
+ }catch(e){$("sheetMessage").textContent=e.message;}finally{b.disabled=false;}
+}
 function showResult(result){
 
  if(!result){
@@ -2326,6 +2341,8 @@ function showResult(result){
 
  }catch{}
 
+ $("downloadSheet").hidden=result.sheet_available!==true||!result.session_id;
+ $("downloadSheet").onclick=()=>downloadAnswerSheet(result.session_id);
  showPage("finishPage");
  dismissFullscreen();
  updateFullscreenButton();
