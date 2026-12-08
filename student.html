@@ -6,7 +6,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Katralix | Online Examination Portal</title>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="config.js"></script>
 
 <style>
 :root{
@@ -2242,6 +2243,20 @@ async function submitExam(automatic=false){
 
 }
 
+async function katralixPdf(title,school,sections,filename){
+ if(!window.jspdf?.jsPDF)throw Error("PDF library unavailable. Please refresh.");
+ await document.fonts.ready;
+ const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}), canvas=document.createElement("canvas");canvas.width=1240;canvas.height=1754;const c=canvas.getContext("2d");let y=0,page=0;
+ const logo=new Image();logo.src="katralix.svg";await logo.decode().catch(()=>{});
+ const font=(size,bold=false)=>{c.font=(bold?"bold ":"")+size+"px Arial, sans-serif";};
+ function start(){page++;c.fillStyle="#fff";c.fillRect(0,0,1240,1754);c.fillStyle="#14263d";c.fillRect(0,0,1240,155);if(logo.naturalWidth)c.drawImage(logo,55,35,80,80);c.fillStyle="#fff";font(42,true);c.fillText("Katralix",155,72);font(24);c.fillText("Examination Management System",155,112);y=195;}
+ function finish(){c.fillStyle="#64748b";font(22);c.fillText("Katralix  |  "+page,55,1700);if(page>1)doc.addPage();doc.addImage(canvas.toDataURL("image/png"),"PNG",0,0,210,297);}
+ function line(value,size=28,bold=false,color="#172033"){font(size,bold);const words=String(value??"").split(/\s+/);let row="";const emit=t=>{if(y+size+12>1640){finish();start();font(size,bold);}c.fillStyle=color;c.fillText(t,60,y);y+=size+13;};for(const w of words){const next=row?row+" "+w:w;if(c.measureText(next).width>1120&&row){emit(row);row=w;}else row=next;while(c.measureText(row).width>1120){let n=row.length;while(n>1&&c.measureText(row.slice(0,n)).width>1120)n--;emit(row.slice(0,n));row=row.slice(n);}}if(row)emit(row);}
+ start();line(school,36,true);line(title,38,true);y+=15;
+ for(const section of sections){if(y>1510){finish();start();}line(section.heading,31,true,"#14263d");for(const row of section.lines)line(typeof row==="string"?row:row.text,27,false,typeof row==="string"?"#172033":row.color);y+=24;}
+ finish();doc.save(filename);
+}
+function katralixPdfName(...parts){return parts.map(p=>String(p??"").replace(/[<>:"/\\|?*\x00-\x1f]/g," ").trim()).filter(Boolean).join(" - ")+".pdf";}
 async function downloadAnswerSheet(id,legacy){
  const b=$("downloadSheet");b.disabled=true;$("sheetMessage").textContent="Preparing answer sheet…";
  try{
@@ -2251,10 +2266,9 @@ async function downloadAnswerSheet(id,legacy){
  const response=await fetch(window.APP_CONFIG.SUPABASE_URL.replace(/\/$/,"")+"/functions/v1/candidate-api",{method:"POST",headers:{"Content-Type":"application/json",apikey:apiKey,Authorization:"Bearer "+session.access_token},body:JSON.stringify({action:"sheet",session_id:id}),cache:"no-store"});
  d=await response.json();if(!response.ok)throw Error(d.error||"Answer sheet unavailable.");}
  const label=l=>d.tamil_option_labels?({A:"அ",B:"ஆ",C:"இ",D:"ஈ"}[l]||l):l;
- const lines=[d.title,d.school,d.name+" | "+d.student_id,"Score: "+d.score,""];
- for(const q of d.questions){lines.push(q.number+". "+q.question,...Object.entries(q.options||{}).map(([k,v])=>label(Array.isArray(q.options)?"ABCD"[Number(k)]:k)+". "+v),"Selected: "+(label(q.selected)||"Unanswered")+" | Correct: "+label(q.correct)+" | Marks: "+q.marks,q.explanation||"","");}
- const html='<!doctype html><html><head><meta charset="utf-8"><title>Answer sheet</title><style>body{font:16px Arial,sans-serif;max-width:850px;margin:30px auto;padding:16px}pre{white-space:pre-wrap;font:inherit;line-height:1.6}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Print / Save PDF</button><pre>'+esc(lines.join("\n"))+'</pre></body></html>';
- const url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="Katralix-answer-sheet.html";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);$("sheetMessage").textContent="Answer sheet downloaded. Open it to print or save as PDF.";
+ const qs=d.questions||[],correct=qs.filter(q=>q.selected&&q.selected===q.correct).length,wrong=qs.filter(q=>q.selected&&q.selected!==q.correct).length;
+ const sections=[{heading:"Student performance",lines:[d.name+" | Student ID: "+d.student_id,"Score: "+d.score,"Total: "+qs.length+" | Correct: "+correct+" | Incorrect: "+wrong+" | Unanswered: "+(qs.length-correct-wrong)]},...qs.map(q=>({heading:"Question "+q.number,lines:[q.question,...Object.entries(q.options||{}).map(([k,v])=>label(Array.isArray(q.options)?"ABCD"[Number(k)]:k)+". "+v),{text:"Selected: "+(label(q.selected)||"Unanswered")+" | Correct: "+label(q.correct)+" | Marks: "+q.marks,color:!q.selected?"#64748b":q.selected===q.correct?"#15803d":"#b91c1c"},...(q.explanation?["Explanation: "+q.explanation]:[])]}))];
+ await katralixPdf(d.title,d.school,sections,katralixPdfName(d.title,"Katralix",d.name));$("sheetMessage").textContent="Answer sheet PDF downloaded.";
  }catch(e){$("sheetMessage").textContent=e.message;}finally{b.disabled=false;}
 }
 function showResult(result){
