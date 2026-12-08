@@ -210,6 +210,14 @@
         continue;
       }
 
+      if (current && line.startsWith("KAT_TABLE:")) {
+        try {
+          const t=JSON.parse(decodeURIComponent(line.slice(10)));
+          if(current.table_data) throw Error("Multiple tables require manual review");
+          current.table_data=t;
+        } catch(e) { warnings.push("Question "+current.sourceNumber+": "+e.message); current.question+="\n"+line; }
+        continue;
+      }
       const start = questionStart(line);
       const option = optionStart(line);
       const answer = answerLine(line);
@@ -375,6 +383,50 @@
     };
   }
 
+  function tableLine(rows) {
+    const n=Math.max(...rows.map(r=>r.length));
+    if(rows.length>20||n>8||rows.some(r=>r.some(v=>v.length>1000))) throw Error("Table exceeds existing editor limits (20 rows, 8 columns, 1000 characters per cell).");
+    return "KAT_TABLE:"+encodeURIComponent(JSON.stringify({rows:rows.map(r=>Array.from({length:n},(_,i)=>r[i]||"")),header:true,merges:[]}));
+  }
+  async function extractWord(file) {
+    if (!window.JSZip) throw Error("Word ZIP reader unavailable. Refresh the page.");
+    const zip=await window.JSZip.loadAsync(await file.arrayBuffer());
+    const xml=await zip.file("word/document.xml").async("string");
+    const doc=new DOMParser().parseFromString(xml,"application/xml");
+    const ns="http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const body=doc.getElementsByTagNameNS(ns,"body")[0];
+    if(!body) throw Error("Invalid Word document");
+    const children=(el,name)=>Array.from(el.children).filter(c=>c.namespaceURI===ns&&c.localName===name);
+    const txt=el=>Array.from(el.getElementsByTagNameNS(ns,"t"),t=>t.textContent).join("");
+    const tables=Array.from(body.getElementsByTagNameNS(ns,"tbl"));
+    if(!tables.length) return extractWordLegacy(file);
+    if(body.getElementsByTagNameNS(ns,"numPr").length) return extractWordLegacy(file);
+    const lines=[];
+    function walk(el){
+      if(el.namespaceURI===ns&&el.localName==="tbl"){
+        if(el.getElementsByTagNameNS(ns,"gridSpan").length||el.getElementsByTagNameNS(ns,"vMerge").length) throw Error("Merged Word cells require manual review.");
+        lines.push(tableLine(children(el,"tr").map(r=>children(r,"tc").map(c=>children(c,"p").map(txt).join("\n")))));
+      }else if(el.namespaceURI===ns&&el.localName==="p") lines.push(txt(el));
+      else Array.from(el.children).forEach(walk);
+    }
+    walk(body);
+    return lines.join("\n");
+  }
+  async function extractWordLegacy(file) {
+    const result=await window.mammoth.convertToHtml({arrayBuffer:await file.arrayBuffer()});
+    const doc=new DOMParser().parseFromString(result.value,"text/html");
+    const lines=[];
+    for(const el of doc.body.children){
+      if(el.tagName==="TABLE"){
+        const rows=Array.from(el.rows,r=>Array.from(r.cells,c=>Array.from(c.querySelectorAll("p"),p=>p.textContent).join("\n")||c.textContent));
+        if(Array.from(el.querySelectorAll("td,th")).some(c=>c.colSpan>1||c.rowSpan>1)) throw Error("Merged Word cells require manual table entry in this version.");
+        lines.push(tableLine(rows));
+      }else if(el.matches("ol,ul")){
+        Array.from(el.children).forEach((li,i)=>lines.push((Number(el.getAttribute("start")||1)+i)+". "+li.textContent));
+      }else lines.push(el.textContent);
+    }
+    return lines.join("\n");
+  }
   async function extractPDF(file, onProgress) {
     if (!file) {
       throw new Error("Select a PDF file.");
@@ -461,6 +513,7 @@
 
   window.AdvancedPDFParser = Object.freeze({
     normalize,
+    extractWord,
     parse,
     parseAnswerKey,
     validate,
