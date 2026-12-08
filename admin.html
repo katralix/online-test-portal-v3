@@ -1026,49 +1026,27 @@ async function copyLink(id){
  }
 }
 
-let teacherPreviewVersion=0;
+let teacherPreviewBusy=false;
 async function openStudent(id){
- const e=exams.find(x=>x.id===id);
- if(!e||!school)return;
- const version=++teacherPreviewVersion;
- document.getElementById("teacherExamPreview")?.remove();
- const dialog=document.createElement("dialog");
- dialog.id="teacherExamPreview";
- dialog.style.cssText="position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;background:#f4f6f8;color:#17202a;z-index:9999";
- dialog.innerHTML='<div style="height:100%;display:flex;flex-direction:column"><div style="background:#17202a;color:white;padding:12px;display:flex;align-items:center;gap:12px;justify-content:space-between"><div><strong>Teacher preview · '+esc(e.title)+'</strong><div style="font-size:12px">Preview only — answers are not recorded</div></div><button type="button" class="btn danger" data-exit>Exit preview</button></div><div data-preview-body style="flex:1;min-height:0;overflow:auto;padding:12px">Loading questions…</div></div>';
- document.body.append(dialog);
- const close=()=>{++teacherPreviewVersion;dialog.remove();};
- dialog.querySelector("[data-exit]").onclick=close;
- dialog.addEventListener("cancel",ev=>{ev.preventDefault();close();});
- dialog.showModal();
- const host=dialog.querySelector("[data-preview-body]");
+ if(teacherPreviewBusy)return;
+ const e=exams.find(x=>x.id===id);if(!e||!school)return;
+ teacherPreviewBusy=true;
  try{
-  const list=await fetchAll("questions",q=>q.eq("school_id",school.id).eq("test_id",id).order("question_no").order("id"));
-  if(version!==teacherPreviewVersion)return;
-  if(!list.length){host.textContent="No questions added yet.";return;}
-  let current=0;const answers=new Map(),visited=new Set(),review=new Set();
-  const render=()=>{
-   if(version!==teacherPreviewVersion)return;
-   const q=list[current];visited.add(current);
-   const table=Array.isArray(q.table_data)?{rows:q.table_data,header:true,merges:[]}:q.table_data;
-   host.innerHTML='<style>#teacherExamPreview .tpGrid{display:grid;grid-template-columns:minmax(0,1fr) 78px 220px;gap:12px;align-items:start}#teacherExamPreview .tpPalette{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}#teacherExamPreview .tpQuestion{white-space:pre-wrap;overflow-wrap:anywhere}#teacherExamPreview .tpControls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}@media(max-width:700px){#teacherExamPreview .tpGrid{grid-template-columns:minmax(0,1fr) 62px}#teacherExamPreview .tpNav{grid-column:1/-1}#teacherExamPreview .tpPalette{grid-template-columns:repeat(8,minmax(0,1fr))}}</style><div class="tpGrid"><section class="card"><strong>Question '+(current+1)+' of '+list.length+'</strong><p class="tpQuestion">'+esc(q.question)+'</p><div style="overflow:auto">'+tableMarkup(table)+'</div><div data-preview-image></div>'+letters.map((l,i)=>'<p class="tpQuestion"><strong>'+esc(adminOptionLabel(l,id))+'.</strong> '+esc(getOption(q,l,i))+'</p>').join("")+'</section><section class="card" style="padding:6px;display:grid;gap:8px">'+letters.map((l,i)=>'<button type="button" class="btn '+(answers.get(current)===l?'success':'secondary')+'" data-answer="'+l+'" aria-pressed="'+(answers.get(current)===l)+'">'+esc(adminOptionLabel(l,id))+'</button>').join("")+'</section><section class="card tpNav"><strong>Question palette</strong><p>'+answers.size+' / '+list.length+' answered</p><div class="tpPalette">'+list.map((_,i)=>'<button type="button" class="btn secondary" style="padding:7px 2px;'+(i===current?'outline:2px solid #2563eb;':'')+(review.has(i)?'background:#ddd6fe;color:#4c1d95;':answers.has(i)?'background:#bbf7d0;color:#14532d;':visited.has(i)?'background:#fee2e2;color:#991b1b;':'')+'" data-jump="'+i+'">'+(i+1)+'</button>').join("")+'</div><small>Green: answered · Red: visited · Purple: review</small></section></div><div class="tpControls"><button class="btn secondary" data-prev '+(current===0?'disabled':'')+'>Previous</button><button class="btn secondary" data-clear>Clear response</button><button class="btn secondary" data-review>'+ (review.has(current)?'Remove review':'Mark for review')+'</button><button class="btn" data-next '+(current===list.length-1?'disabled':'')+'>Next</button></div>';
-   host.querySelectorAll("[data-answer]").forEach(b=>b.onclick=()=>{answers.set(current,b.dataset.answer);render();});
-   host.querySelectorAll("[data-jump]").forEach(b=>b.onclick=()=>{current=Number(b.dataset.jump);render();});
-   host.querySelector("[data-prev]").onclick=()=>{if(current>0){current--;render();}};
-   host.querySelector("[data-next]").onclick=()=>{if(current<list.length-1){current++;render();}};
-   host.querySelector("[data-clear]").onclick=()=>{answers.delete(current);render();};
-   host.querySelector("[data-review]").onclick=()=>{if(review.has(current))review.delete(current);else review.add(current);render();};
-   const node=host.querySelector("[data-preview-image]");
-   if(q.image_data){
-    const show=url=>{if(!node.isConnected)return;const img=document.createElement("img");img.alt="Question image";img.style.cssText="max-width:100%;max-height:420px;object-fit:contain";img.src=url;node.replaceChildren(img);};
-    if(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(q.image_data))show(q.image_data);
-    else if(q.image_data.startsWith(school.id+"/"+id+"/")){node.textContent="Loading image…";db.storage.from("question-images").createSignedUrl(q.image_data,300).then(({data,error})=>{if(error)throw error;show(data.signedUrl);}).catch(()=>{if(node.isConnected)node.textContent="Image unavailable.";});}
-   }
-  };
-  render();
- }catch(error){if(version===teacherPreviewVersion)host.textContent=error.message||"Unable to load preview.";}
+  notify("Preparing examination preview…");
+  const rows=await fetchAll("questions",q=>q.eq("school_id",school.id).eq("test_id",id).order("question_no").order("id"));
+  if(!rows.length)throw Error("No questions added yet.");
+  const questions=await Promise.all(rows.map(async q=>{
+   let image=null;
+   if(q.image_data&&q.image_data.startsWith(school.id+"/"+id+"/")){
+    const {data,error}=await db.storage.from("question-images").createSignedUrl(q.image_data,3600);if(!error)image=data.signedUrl;
+   }else if(q.image_data&&/^data:image\/(png|jpeg|webp);base64,/.test(q.image_data))image=q.image_data;
+   return {id:q.id,question_no:q.question_no,question:q.question,options:q.options,table_data:q.table_data,has_image:!!q.image_data,preview_image:image};
+  }));
+  sessionStorage.setItem("katralix:teacher-preview",JSON.stringify({school:{name:school.name,logo_url:school.logo_url},test:{...e,total_questions:questions.length},questions,exam_status:"preview",scheduled_end:e.start_at?new Date(Date.parse(e.start_at)+Number(e.minutes)*60000).toISOString():null}));
+  saveAdminRoute();
+  const url=new URL("student.html",location.href);url.searchParams.set("teacher_preview","1");location.assign(url.href);
+ }catch(error){notify(error.message,true);}finally{teacherPreviewBusy=false;}
 }
-
 async function editExam(id){
  try{
   await ensureEditable(id);
