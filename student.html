@@ -1087,6 +1087,8 @@ input[type=text]{
 const $=id=>document.getElementById(id);
 
 const params=new URLSearchParams(location.search);
+const teacherPreview=params.get("teacher_preview")==="1";
+let previewData=null;
 
 const schoolCode=(params.get("school")||"").trim();
 const testSlug=(params.get("test")||"").trim();
@@ -1203,6 +1205,7 @@ function showPage(id){
 }
 
 async function api(action,payload={}){
+ if(teacherPreview){if(action==="image"){const q=previewData?.questions.find(q=>String(q.id)===String(payload.question_id));if(q?.preview_image)return {image_url:q.preview_image};}throw Error("Network examination actions disabled in teacher preview.");}
 
  const controller=new AbortController();
 
@@ -1324,6 +1327,7 @@ function readLocal(){
 }
 
 function persist(){
+ if(teacherPreview)return;
 
  if(!token)return;
 
@@ -1401,6 +1405,14 @@ function renderInfo(){
 async function init(){
 
  try{
+  if(teacherPreview){
+   previewData=JSON.parse(sessionStorage.getItem("katralix:teacher-preview")||"null");sessionStorage.removeItem("katralix:teacher-preview");
+   if(!previewData||!previewData.questions?.length)throw Error("Preview unavailable. Return to the admin portal and open Preview exam again.");
+   studentName="Teacher preview";studentId="";applyDetails(previewData);renderInfo();
+   document.querySelectorAll("[onclick=\x22confirmSubmission()\x22]").forEach(b=>b.textContent="Exit preview");
+   const exit=document.createElement("button");exit.className="btn danger";exit.textContent="Exit preview";exit.onclick=exitTeacherPreview;$("startButton").after(exit);
+   $("agree").checked=false;showPage("instructionsPage");updateStartButton();return;
+  }
 
   if(!schoolCode||!testSlug){
    throw new Error("Invalid examination link.");
@@ -1511,6 +1523,7 @@ $("registrationForm").addEventListener("submit",event=>{
 let autoEntryAttempted=false;
 function updateStartButton(){
  if($("instructionsPage").hidden)return;
+ if(teacherPreview){$("waitingNotice").hidden=true;$("startButton").hidden=false;$("startButton").disabled=!$("agree").checked||starting;$("startButton").textContent="Start Preview";$("entryNotice").textContent="Teacher preview only — no answers or results are saved.";return;}
  const scheduled=!!test.start_at;
  const waiting=!!(scheduled&&now()<Date.parse(test.start_at));
  const closed=examStatus==="closed"||(scheduledEnd&&now()>=Date.parse(scheduledEnd));
@@ -1580,6 +1593,7 @@ document.addEventListener('fullscreenchange',()=>{
  updateFullscreenButton();
 });
 async function startExam(){
+ if(teacherPreview){if(starting||!$("agree").checked||!previewData)return;starting=true;try{if(navigator.userActivation?.isActive)enterFullscreen();loadSession({...previewData,token:"preview-local",deadline_at:new Date(now()+Math.max(1,Number(test.minutes)||1)*60000).toISOString(),answers:{}});$("saveStatus").textContent="Preview only — not saved";}finally{starting=false;}return;}
 
  if(starting||!$("agree").checked)return;
 
@@ -2076,6 +2090,7 @@ function toggleReview(){
 }
 
 function scheduleSave(){
+ if(teacherPreview){$("saveStatus").textContent="Preview only — not saved";return;}
 
  clearTimeout(saveTimer);
 
@@ -2086,6 +2101,7 @@ function scheduleSave(){
 }
 
 function queueSave(){
+ if(teacherPreview)return;
 
  clearTimeout(saveTimer);
 
@@ -2144,7 +2160,9 @@ function queueSave(){
 
 }
 
+function exitTeacherPreview(){finished=true;dirty=false;answers={};previewData=null;sessionStorage.removeItem("katralix:teacher-preview");location.replace("admin.html");}
 function confirmSubmission(){
+ if(teacherPreview){if(confirm("Exit preview? All temporary responses will be discarded."))exitTeacherPreview();return;}
 
  if(!canEdit())return;
 
@@ -2167,6 +2185,7 @@ function confirmSubmission(){
 }
 
 async function submitExam(automatic=false){
+ if(teacherPreview){if(automatic){$("saveStatus").textContent="Preview time ended — exit preview when ready";return;}exitTeacherPreview();return;}
 
  if(finished||submitting||!token)return;
 
@@ -2353,6 +2372,7 @@ function showResult(result){
 }
 
 async function refreshExamDetails(){
+ if(teacherPreview)return;
 
  if(syncing||token||finished||starting)return;
 
@@ -2487,7 +2507,7 @@ window.addEventListener("online",()=>{
 
 window.addEventListener("beforeunload",event=>{
 
- if(token&&!finished&&dirty){
+ if(!teacherPreview&&token&&!finished&&dirty){
 
   event.preventDefault();
 
