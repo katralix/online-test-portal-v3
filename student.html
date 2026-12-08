@@ -2246,11 +2246,11 @@ async function submitExam(automatic=false){
 async function katralixPdf(title,school,sections,filename){
  if(!window.jspdf?.jsPDF)throw Error("PDF library unavailable. Please refresh.");
  await document.fonts.ready;
- const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}), canvas=document.createElement("canvas");canvas.width=1240;canvas.height=1754;const c=canvas.getContext("2d");let y=0,page=0;
+ const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",compress:true}), canvas=document.createElement("canvas");canvas.width=1240;canvas.height=1754;const c=canvas.getContext("2d");let y=0,page=0;
  const logo=new Image();logo.src="katralix.svg";await logo.decode().catch(()=>{});
  const font=(size,bold=false)=>{c.font=(bold?"bold ":"")+size+"px Arial, sans-serif";};
  function start(){page++;c.fillStyle="#fff";c.fillRect(0,0,1240,1754);c.fillStyle="#14263d";c.fillRect(0,0,1240,155);if(logo.naturalWidth)c.drawImage(logo,55,35,80,80);c.fillStyle="#fff";font(42,true);c.fillText("Katralix",155,72);font(24);c.fillText("Examination Management System",155,112);y=195;}
- function finish(){c.fillStyle="#64748b";font(22);c.fillText("Katralix  |  "+page,55,1700);if(page>1)doc.addPage();doc.addImage(canvas.toDataURL("image/png"),"PNG",0,0,210,297);}
+ function finish(){c.fillStyle="#64748b";font(22);c.fillText("Katralix  |  "+page,55,1700);if(page>1)doc.addPage();doc.addImage(canvas.toDataURL("image/jpeg",0.82),"JPEG",0,0,210,297,undefined,"FAST");}
  function line(value,size=28,bold=false,color="#172033"){font(size,bold);const words=String(value??"").split(/\s+/);let row="";const emit=t=>{if(y+size+12>1640){finish();start();font(size,bold);}c.fillStyle=color;c.fillText(t,60,y);y+=size+13;};for(const w of words){const next=row?row+" "+w:w;if(c.measureText(next).width>1120&&row){emit(row);row=w;}else row=next;while(c.measureText(row).width>1120){let n=row.length;while(n>1&&c.measureText(row.slice(0,n)).width>1120)n--;emit(row.slice(0,n));row=row.slice(n);}}if(row)emit(row);}
  start();line(school,36,true);line(title,38,true);y+=15;
  for(const section of sections){if(y>1510){finish();start();}line(section.heading,31,true,"#14263d");for(const row of section.lines)line(typeof row==="string"?row:row.text,27,false,typeof row==="string"?"#172033":row.color);y+=24;}
