@@ -358,6 +358,18 @@
 
   function validate(question) {
     const errors = [];
+    if(question.table_data!=null){
+      const t=question.table_data;
+      if(!t||typeof t!=="object"||!Array.isArray(t.rows)||typeof t.header!=="boolean"||!Array.isArray(t.merges)){
+        errors.push("Invalid table structure: rows, header and merges are required.");
+      }else{
+        const n=t.rows[0]?.length;
+        if(!n||n>8||!t.rows.length||t.rows.length>20||t.rows.some(r=>!Array.isArray(r)||r.length!==n||r.some(v=>typeof v!=="string"||v.length>1000)))errors.push("Table exceeds editor limits or has inconsistent columns.");
+        if(t.merges.some(m=>!Array.isArray(m)||m.length!==4||!m.every(Number.isInteger)||m[0]<0||m[1]<0||m[2]<m[0]||m[3]<m[1]||m[2]>=t.rows.length||m[3]>=n))errors.push("Invalid merged cells.");
+        const pgJson=v=>Array.isArray(v)?"["+v.map(pgJson).join(", ")+"]":v!==null&&typeof v==="object"?"{"+Object.entries(v).map(([k,x])=>JSON.stringify(k)+": "+pgJson(x)).join(", ")+"}":JSON.stringify(v);
+        if(new TextEncoder().encode(pgJson(t)).length>16000)errors.push("Table exceeds the database limit of 16,000 bytes. Shorten or split the table.");
+      }
+    }
 
     if (!String(question.question || "").trim()) {
       errors.push("Question text is missing.");
@@ -389,6 +401,30 @@
     return "KAT_TABLE:"+encodeURIComponent(JSON.stringify({rows:rows.map(r=>Array.from({length:n},(_,i)=>r[i]||"")),header:true,merges:[]}));
   }
   async function extractWord(file) {
+    if (!window.JSZip) throw Error("Word ZIP reader unavailable. Refresh the page.");
+    const zip=await window.JSZip.loadAsync(await file.arrayBuffer());
+    const xml=await zip.file("word/document.xml").async("string");
+    const doc=new DOMParser().parseFromString(xml,"application/xml");
+    const ns="http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const body=doc.getElementsByTagNameNS(ns,"body")[0];
+    if(!body) throw Error("Invalid Word document");
+    const children=(el,name)=>Array.from(el.children).filter(c=>c.namespaceURI===ns&&c.localName===name);
+    const txt=el=>Array.from(el.getElementsByTagNameNS(ns,"t"),t=>t.textContent).join("");
+    const tables=Array.from(body.getElementsByTagNameNS(ns,"tbl"));
+    if(!tables.length) return extractWordLegacy(file);
+    if(body.getElementsByTagNameNS(ns,"numPr").length) return extractWordLegacy(file);
+    const lines=[];
+    function walk(el){
+      if(el.namespaceURI===ns&&el.localName==="tbl"){
+        if(el.getElementsByTagNameNS(ns,"gridSpan").length||el.getElementsByTagNameNS(ns,"vMerge").length) throw Error("Merged Word cells require manual review.");
+        lines.push(tableLine(children(el,"tr").map(r=>children(r,"tc").map(c=>children(c,"p").map(txt).join("\n")))));
+      }else if(el.namespaceURI===ns&&el.localName==="p") lines.push(txt(el));
+      else Array.from(el.children).forEach(walk);
+    }
+    walk(body);
+    return lines.join("\n");
+  }
+  async function extractWordLegacy(file) {
     const result=await window.mammoth.convertToHtml({arrayBuffer:await file.arrayBuffer()});
     const doc=new DOMParser().parseFromString(result.value,"text/html");
     const lines=[];
@@ -403,6 +439,65 @@
     }
     return lines.join("\n");
   }
+
+  // Detect fully ruled rectangular grids; ambiguous or incomplete grids stay as text.
+  async function pdfGrids(page,items){
+    const O=window.pdfjsLib.OPS, list=await page.getOperatorList();
+    let m=[1,0,0,1,0,0], stack=[], segments=[];
+    const pt=(x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
+    const add=(a,b)=>{if(a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1])>5)segments.push([a,b]);};
+    for(let i=0;i<list.fnArray.length;i++){
+      const f=list.fnArray[i],a=list.argsArray[i];
+      if(f===O.save)stack.push(m.slice());
+      else if(f===O.restore)m=stack.pop()||m;
+      else if(f===O.transform){const [x,y,z,w,u,v]=a,[A,B,C,D,E,F]=m;m=[A*x+C*y,B*x+D*y,A*z+C*w,B*z+D*w,A*u+C*v+E,B*u+D*v+F];}
+      else if(f===O.constructPath){
+        let p=0,last=null,first=null;
+        for(const op of a[0]){
+          const v=a[1];
+          if(op===O.moveTo){last=first=pt(v[p++],v[p++]);}
+          else if(op===O.lineTo){const next=pt(v[p++],v[p++]);add(last,next);last=next;}
+          else if(op===O.rectangle){const x=v[p++],y=v[p++],w=v[p++],h=v[p++];const q=[pt(x,y),pt(x+w,y),pt(x+w,y+h),pt(x,y+h)];q.forEach((v,j)=>add(v,q[(j+1)%4]));last=first=q[0];}
+          else if(op===O.closePath){add(last,first);last=first;}
+          else if(op===O.curveTo){p+=6;last=null;}
+          else if(op===O.curveTo2||op===O.curveTo3){p+=4;last=null;}
+        }
+      }
+    }
+    const H=[],V=[];
+    for(const [a,b] of segments){
+      if(Math.abs(a[1]-b[1])<1.5&&Math.abs(a[0]-b[0])>12)H.push({k:(a[1]+b[1])/2,l:Math.min(a[0],b[0]),r:Math.max(a[0],b[0])});
+      if(Math.abs(a[0]-b[0])<1.5&&Math.abs(a[1]-b[1])>5)V.push({k:(a[0]+b[0])/2,l:Math.min(a[1],b[1]),r:Math.max(a[1],b[1])});
+    }
+    const unique=values=>values.sort((a,b)=>a-b).filter((v,i,a)=>!i||v-a[i-1]>2);
+    const covers=(lines,k,l,r)=>{let end=l;for(const s of lines.filter(s=>Math.abs(s.k-k)<2).sort((a,b)=>a.l-b.l)){if(s.l<=end+2&&s.r>end)end=s.r;}return end>=r-2;};
+    const grids=[];
+    for(const h of H){
+      const xs=unique(V.filter(v=>v.k>=h.l-2&&v.k<=h.r+2&&v.l<=h.k+2&&v.r>=h.k-2).map(v=>v.k));
+      if(xs.length<3||xs.length>9)continue;
+      const left=xs[0],right=xs[xs.length-1];
+      const ys=unique(H.filter(v=>covers(H,v.k,left,right)).map(v=>v.k)).filter(y=>xs.every(x=>covers(V,x,Math.min(y,h.k),Math.max(y,h.k))));
+      if(ys.length<3||ys.length>21)continue;
+      const bottom=ys[0],top=ys[ys.length-1];
+      if(grids.some(g=>Math.abs(g.left-left)<2&&Math.abs(g.top-top)<2))continue;
+      const cells=Array.from({length:ys.length-1},()=>Array.from({length:xs.length-1},()=>[])), used=new Set();
+      for(const item of items){
+        if(!item.str?.trim())continue;
+        const x=item.transform[4]+Math.min(2,(item.width||0)/2),y=item.transform[5]+Math.min(2,(item.height||0)/2);
+        const c=xs.findIndex((v,i)=>i<xs.length-1&&x>=v-1&&x<xs[i+1]-1);
+        const ri=ys.findIndex((v,i)=>i<ys.length-1&&y>=v-1&&y<ys[i+1]-1);
+        if(c<0||ri<0)continue;
+        if(item.transform[4]+(item.width||0)>xs[c+1]+3)continue;
+        cells[ys.length-2-ri][c].push(item);used.add(item);
+      }
+      const rows=cells.map(row=>row.map(cell=>cell.sort((a,b)=>Math.abs(a.transform[5]-b.transform[5])>3?b.transform[5]-a.transform[5]:a.transform[4]-b.transform[4]).map(x=>x.str.trim()).join(" ")));
+      if(rows.filter(row=>row.filter(Boolean).length>=2).length<2)continue;
+      if(items.some(item=>item.str?.trim()&&item.transform[4]>=left-1&&item.transform[4]<right-1&&item.transform[5]>=bottom-1&&item.transform[5]<top-1&&!used.has(item)))continue;
+      try{const marker=tableLine(rows);grids.push({left,right,bottom,top,used,marker});}catch{}
+    }
+    return grids;
+  }
+
   async function extractPDF(file, onProgress) {
     if (!file) {
       throw new Error("Select a PDF file.");
@@ -436,6 +531,8 @@
         const content = await page.getTextContent();
 
         const rows = [];
+        const grids=await pdfGrids(page,content.items).catch(()=>[]);
+        const emitted=new Set();
 
         let line = [];
         let previousY = null;
@@ -443,6 +540,8 @@
         for (const item of content.items) {
           if (typeof item.str !== "string") continue;
 
+          const grid=grids.find(g=>g.used.has(item));
+          if(grid){if(!emitted.has(grid)){if(line.length)rows.push(line.join(" "));line=[];previousY=null;rows.push(grid.marker);emitted.add(grid);}continue;}
           const y = item.transform?.[5] ?? 0;
 
           if (
