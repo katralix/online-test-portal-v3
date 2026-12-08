@@ -493,7 +493,31 @@
       const rows=cells.map(row=>row.map(cell=>cell.sort((a,b)=>Math.abs(a.transform[5]-b.transform[5])>3?b.transform[5]-a.transform[5]:a.transform[4]-b.transform[4]).map(x=>x.str.trim()).join(" ")));
       if(rows.filter(row=>row.filter(Boolean).length>=2).length<2)continue;
       if(items.some(item=>item.str?.trim()&&item.transform[4]>=left-1&&item.transform[4]<right-1&&item.transform[5]>=bottom-1&&item.transform[5]<top-1&&!used.has(item)))continue;
-      try{const marker=tableLine(rows);grids.push({left,right,bottom,top,used,marker});}catch{}
+      // Recover immediately adjacent numbered rows only when text aligns to every column.
+      let lower=bottom;
+      const heights=ys.slice(1).map((y,i)=>y-ys[i]).sort((a,b)=>a-b);
+      const maxGap=Math.min(65,Math.max(18,heights[Math.floor(heights.length/2)]*1.8));
+      while(rows.length<20){
+        const prev=rows[rows.length-1][0].trim().match(/^(\d+)[.)]?$/);
+        if(!prev)break;
+        const candidates=items.filter(t=>!used.has(t)&&t.str?.trim()&&t.transform[5]<lower+1&&t.transform[5]>=lower-maxGap&&t.transform[4]>=left-2&&t.transform[4]<right);
+        if(!candidates.length)break;
+        const y=Math.max(...candidates.map(t=>t.transform[5]));
+        const line=candidates.filter(t=>Math.abs(t.transform[5]-y)<3);
+        const cells=Array.from({length:xs.length-1},()=>[]);
+        let valid=true;
+        for(const t of line){
+          const x=t.transform[4]+1;
+          const c=xs.findIndex((v,i)=>i<xs.length-1&&x>=v-2&&x<xs[i+1]-1);
+          if(c<0||t.transform[4]+(t.width||0)>xs[c+1]+3){valid=false;break;}
+          cells[c].push(t);
+        }
+        const row=cells.map(c=>c.sort((a,b)=>a.transform[4]-b.transform[4]).map(t=>t.str.trim()).join(" "));
+        const next=row[0].match(/^(\d+)[.)]?$/);
+        if(!valid||!next||Number(next[1])!==Number(prev[1])+1||row.some(v=>!v))break;
+        rows.push(row);line.forEach(t=>used.add(t));lower=y-3;
+      }
+      try{const marker=tableLine(rows);grids.push({left,right,bottom:lower,top,used,marker});}catch{}
     }
     return grids;
   }
