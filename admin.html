@@ -265,7 +265,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
  .stat strong{font-size:24px}
 }
 </style>
- <script src="pdf-parser.js?v=4"></script>
+ <script src="pdf-parser.js?v=5"></script>
+ <script src="match-table-import.js?v=1"></script>
 <style>header{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:10px;align-items:center}.enBrand{justify-self:start}header .schoolIdentity{justify-self:center;display:flex;align-items:center;justify-content:center;gap:10px;text-align:center;min-width:0}header .schoolIdentity img{width:44px;height:44px;object-fit:contain;background:white;border-radius:6px}header .schoolIdentity div{min-width:0;overflow-wrap:anywhere}header>:last-child{justify-self:end}@media(max-width:600px){header{grid-template-columns:auto minmax(0,1fr) auto;gap:5px}.enBrand{font-size:12px}.enBrand svg{width:25px}.schoolIdentity{font-size:12px}header .schoolIdentity img{width:30px;height:30px}}</style><style>.schoolHero{text-align:center;padding:28px 16px;background:linear-gradient(135deg,#fff,#eff6ff)}.schoolHero img{width:120px;height:120px;object-fit:contain;margin:0 auto 14px}.schoolHero h1{margin:0 0 5px}.schoolHero p{margin:0}.classWorkspace{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:12px 0}.classTile{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:9px;padding:14px 6px;font-weight:700;font-size:13px}.classTile.selected{background:#2563eb;color:#fff;border-color:#2563eb}.classTile:focus-visible{outline:3px solid #93c5fd}.sidebar .nav{min-height:44px}.stat{border-top:3px solid #2563eb}</style><style>.classTile{background:var(--tile-color,#f1f5f9);color:#172033;border:2px solid transparent}.classTile.selected{background:var(--tile-color,#f1f5f9);color:#172033;border-color:#2563eb;box-shadow:0 0 0 2px #bfdbfe}.classTile:hover{border-color:#64748b}</style><style>.requestBadge{float:right;background:#dc2626;color:white;border-radius:999px;min-width:22px;padding:2px 6px;text-align:center;font-size:11px;font-weight:700;margin-left:6px}.nav:has(.requestBadge:not([hidden])){white-space:nowrap}</style><style>#studentDirectoryPanel,#studentRegistrationPanel{scroll-margin-top:95px}@media(max-width:600px){#studentDirectoryPanel,#studentRegistrationPanel{scroll-margin-top:145px}}#regSingle,#regBulk{flex:1;min-height:54px}#regSingle.secondary{background:#e0f2fe;color:#172033}#regBulk.secondary{background:#dcfce7;color:#172033}</style><style>.studentTabs{display:flex;gap:8px;margin-bottom:18px;overflow-x:auto;padding:4px 0}.studentTabs button{flex:1;min-width:140px;border:1px solid #cbd5e1;border-radius:10px;background:white;color:#334155;padding:14px 10px;font-weight:700;font-size:14px}.studentTabs button[aria-pressed="true"]{background:#2563eb;color:white;border-color:#2563eb}.studentTabs .requestBadge{float:none;display:inline-block;margin-left:4px}</style><style>.studentRow{display:grid;grid-template-columns:minmax(100px,3fr) minmax(45px,1fr) minmax(45px,1fr) auto;gap:10px;align-items:center;padding:12px;border-bottom:1px solid #dce3ec}.studentHead{font-weight:700;background:#f1f5f9}.studentClickable{cursor:pointer}.studentClickable:hover,.studentClickable:focus-visible{background:#eaf1ff;outline:2px solid #93c5fd}.studentRow span{overflow-wrap:anywhere}.studentTable{overflow:auto}#performanceName{margin-top:20px}</style><style>.examDirectoryRow{display:grid;grid-template-columns:minmax(100px,3fr) minmax(45px,1fr) minmax(75px,1fr) 18px;gap:10px;align-items:center;padding:14px;width:100%;text-align:left;border:0;border-bottom:1px solid #dce3ec}.examDirectoryHead{background:#f1f5f9;font-weight:700}.examDirectoryButton{background:white;color:#172033}.examDirectoryButton:hover,.examDirectoryButton:focus-visible{background:#eaf1ff}.examSettings{display:grid;gap:12px}.examSettings button{text-align:left}#examQuestionHost .page{scroll-margin-top:100px}</style><style>.examFormPair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.examFormPair input,.examFormPair select{min-width:0;width:100%}.examCheck{display:flex;align-items:center;gap:8px;margin:14px 0}.examCheck input{width:auto;margin:0}</style><style>.examTitleRow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}.examTitleRow h1{margin:0;font-size:1.35rem}.examState{display:inline-block;padding:5px 10px;border-radius:7px;font-size:12px;font-weight:700;white-space:nowrap}.examState.draft{background:#fee2e2;color:#b91c1c}.examState.published,.examState.upcoming{background:#dcfce7;color:#15803d}.examState.ongoing{background:#fef3c7;color:#92400e}.examState.completed{background:#dbeafe;color:#1d4ed8}#examWorkspaceTabs{margin:16px 0}#examWorkspaceTabs button[hidden],#questions button[hidden],#questions select[hidden],#questions label[hidden]{display:none!important}#examQuestionHost h1{font-size:1.1rem}#examPaneSettings .success{background:#15803d;color:white}#examPaneSettings .danger{background:#b91c1c;color:white}</style><style>.examTitleRow{justify-content:flex-start!important;flex-wrap:wrap;gap:10px}.workspaceDetails{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px;margin:14px 0}.workspaceDetails strong{display:block;font-size:14px;margin-top:4px}#examPaneAnalytics .success{background:#15803d;color:white}#examPaneAnalytics .danger{background:#b91c1c;color:white}#workspaceReportRows{margin-top:12px}</style><style>#questionForm #qA,#questionForm #qB,#questionForm #qC,#questionForm #qD{min-height:38px;height:38px;padding:8px 10px;resize:vertical}#questionForm #qExplanation{min-height:58px;height:58px;resize:vertical}#questionForm #qNumber{width:100px;background:#f1f5f9}#questionForm label{margin-top:9px}</style><style>
 #examPaneSettings .examSettings{grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px;max-width:760px}
 #examPaneSettings .examSettings .btn{width:100%;padding:8px 12px;min-height:36px;font-size:13px}
@@ -421,6 +422,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
   <div class="actions">
    <button class="btn" onclick="extractPDF()">Extract Question Text</button>
   </div>
+   <label class="examCheck"><input type="checkbox" id="importMatchTables"> Detect matching tables (2–4 lists)</label>
 
   <p id="pdfStatus" class="muted"></p>
 
@@ -1423,7 +1425,8 @@ function parser(){
  if(!window.AdvancedPDFParser)throw new Error("pdf-parser.js failed to load. Check GitHub deployment.");
  return window.AdvancedPDFParser;
 }
-function sourceState(){return JSON.stringify([$("importText").value,$("answerKey").value,$("importTest").value]);}
+let detectedMatchTables=null;
+function sourceState(){return JSON.stringify([$("importText").value,$("answerKey").value,$("importTest").value,$("importMatchTables").checked]);}
 function invalidateImport(){
  imported=[]; previewSource=null; importWarnings=[];
  $("importPreview").replaceChildren();
@@ -1432,11 +1435,14 @@ function invalidateImport(){
  $("importSave").disabled=true;
 }
 ["importText","answerKey","importTest","pdfFile","keyPDF"].forEach(id=>$(id).addEventListener(id.endsWith("File")||id==="keyPDF"||id==="importTest"?"change":"input",invalidateImport));
+$("pdfFile").addEventListener("change",()=>{detectedMatchTables=null;});
+$("importMatchTables").addEventListener("change",invalidateImport);
 function clearQuestionSource(id){
  if(importBusy)return;
  const isKey=id==="keyPDF";
  if(!confirm("Clear this file, its extracted text and the current preview? Saved questions will not be deleted."))return;
  $(id).value="";
+ if(!isKey)detectedMatchTables=null;
  $(isKey?"answerKey":"importText").value="";
  $(isKey?"keyStatus":"pdfStatus").textContent="";
  invalidateImport();
@@ -1445,6 +1451,7 @@ function clearQuestionImport(){
  if(importBusy)return;
  if(!confirm("Clear both files, all pasted text and the unsaved preview? Saved questions will not be deleted."))return;
  for(const id of ["pdfFile","keyPDF","importText","answerKey"])$(id).value="";
+ detectedMatchTables=null;
  for(const id of ["pdfStatus","keyStatus"])$(id).textContent="";
  invalidateImport();
  $("importSummary").textContent="Import cleared. Select a new file or paste questions.";
@@ -1466,13 +1473,21 @@ async function extractSource(fileId,textId,statusId){
   const file=$(fileId).files[0];
   if(!file)throw new Error("Select a PDF or Word (.docx) file first.");
   if(file.size>25*1024*1024)throw new Error("File exceeds the 25 MB limit.");
+  const questionSource=fileId==="pdfFile";
+  const match=questionSource&&$("importMatchTables").checked?window.KatralixMatchImport:null;
+  const found=match?match.collector():null;
   if(/\.docx$/i.test(file.name)){
    if(!window.mammoth)throw new Error("Word reader could not load. Refresh and retry.");
    $(statusId).textContent="Reading Word document…";
-   const result=await window.mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
-   if(!result.value.trim())throw new Error("No readable text found in the Word document.");
-   $(textId).value=result.value;invalidateImport();
-   $(statusId).textContent="Word extraction complete. Review text, numbering and answers before previewing.";
+   const input={arrayBuffer:await file.arrayBuffer()};
+   const result=await (match?window.mammoth.convertToHtml(input,{convertImage:window.mammoth.images.imgElement(()=>Promise.resolve({}))}):window.mammoth.extractRawText(input));
+   let text=match?match.extractWord(result.value,found):result.value;
+   if(match&&!found.tables.length)text=(await window.mammoth.extractRawText(input)).value;
+   if(!text.trim())throw new Error("No readable text found in the Word document.");
+   if(questionSource)detectedMatchTables=found;
+   $(textId).value=text;invalidateImport();
+   $(statusId).textContent="Word extraction complete. Review text, numbering and answers before previewing."+
+    (found?" Matching tables detected: "+found.tables.length+".":"");
    return;
   }
   if(!/\.pdf$/i.test(file.name))throw new Error("Only PDF and .docx files are supported. Save older .doc files as .docx.");
@@ -1480,10 +1495,12 @@ async function extractSource(fileId,textId,statusId){
   $(statusId).textContent="Extracting PDF...";
   const text=await parser().extractPDF(file,(page,total)=>{
    $(statusId).textContent=`Reading page ${page} of ${total}`;
-  });
+  },match?(items,fallback)=>match.extractPDFPage(items,fallback,found):undefined);
+  if(questionSource)detectedMatchTables=found;
   $(textId).value=text;
   invalidateImport();
-  $(statusId).textContent="Extraction complete. Review text, then preview questions.";
+  $(statusId).textContent="Extraction complete. Review text, then preview questions."+
+   (found?" Matching tables detected: "+found.tables.length+".":"");
  }catch(error){$(statusId).textContent=error.message;notify(error.message,true);}
  finally{setImportBusy(false);}
 }
@@ -1495,6 +1512,8 @@ function importIssues(q){
  letters.forEach((l,j)=>{if(!String(q.options?.[j]||"").trim())issues.push("Option "+l+" is empty or was not recognised.");});
  if(q.conflict)issues.push("Conflicting answer keys or ambiguous question numbering. Check the original paper and select the correct answer manually.");
  if(!letters.includes(q.answer))issues.push("Correct answer is missing or could not be matched to this question number.");
+ if(q.tableIssue)issues.push(q.tableIssue);
+ if(q.tableGridIssue)issues.push(q.tableGridIssue);
  return issues;
 }
 function validImport(q){return importIssues(q).length===0 && parser().validate(q).valid && q.reviewed===true;}
@@ -1513,6 +1532,22 @@ function previewImport(){
   if(!$("importTest").value)throw new Error("Select an examination first.");
   const result=parser().parse($("importText").value,$("answerKey").value);
   imported=result.questions.map(q=>({...q,reviewed:false}));
+  if(detectedMatchTables&&window.KatralixMatchImport){
+   const match=window.KatralixMatchImport, seen=new Set();
+   for(const q of imported){
+    const id=match.attach(q,detectedMatchTables);
+    if(id){
+     q.tableGrid=q.table.rows.map(row=>row.join("\t")).join("\n");
+     if(seen.has(id))q.tableIssue="This matching table marker appears more than once. Correct the source text and preview again.";
+     seen.add(id);
+    }
+    if([q.question,...q.options,q.explanation].some(value=>[...value.matchAll(match.markerPattern)].length)){
+     q.tableIssue="Keep one table marker in the question text before its options, then preview again.";
+    }
+   }
+   result.warnings.push(...detectedMatchTables.warnings);
+   if(seen.size<detectedMatchTables.tables.length)result.warnings.push("Some extracted tables were not linked to questions. Check numbered questions and table markers before importing.");
+  }
   // Independently recognise explicit numbered answer-key entries.
   const explicit=new Map();
   const key=$('answerKey').value.normalize('NFKC');
@@ -1563,6 +1598,18 @@ function reviewImported(i,checked){
  $("reviewStatus-"+i).textContent=reviewMessage(q);
  updateImportSummary();
 }
+function editImportTable(i,value){
+ const q=imported[i];
+ if(!q||importBusy)return;
+ q.tableGrid=value;
+ q.reviewed=false;
+ try{q.table=value.trim()?window.KatralixMatchImport.readGrid(value):null;q.tableGridIssue="";}
+ catch(error){q.table=null;q.tableGridIssue=error.message;}
+ $("review-"+i).checked=false;
+ $("reviewStatus-"+i).textContent=reviewMessage(q);
+ $("importTablePreview-"+i).innerHTML=tableMarkup(q.table);
+ updateImportSummary();
+}
 function renderImportPreview(){
  $("importPreview").innerHTML=imported.map((q,i)=>`
   <div class="card" id="importQuestion-${i}" tabindex="-1" style="scroll-margin-top:150px">
@@ -1570,6 +1617,7 @@ function renderImportPreview(){
    <p class="muted">Answer source: ${esc(q.answerSource)}</p>
    <label>Question Text</label>
    <textarea oninput="editImported(${i},'question',this.value)">${esc(q.question)}</textarea>
+   ${window.KatralixMatchImport&&($("importMatchTables").checked||q.table||q.tableIssue)?'<details '+(q.table?'open':'')+'><summary>'+(q.table?'Edit matching table':'Add matching table')+'</summary><label for="importTableGrid-'+i+'">Table grid (tab-separated cells, first row is the header)</label><textarea id="importTableGrid-'+i+'" rows="6" spellcheck="false" oninput="editImportTable('+i+',this.value)">'+esc(q.tableGrid||"")+'</textarea><div class="table-wrap" id="importTablePreview-'+i+'">'+tableMarkup(q.table)+'</div></details>':""}
    ${letters.map((l,j)=>`<label>Option ${adminOptionLabel(l,$("importTest").value)}</label><textarea oninput="editImported(${i},'options',this.value,${j})">${esc(q.options[j])}</textarea>`).join("")}
    <label>Correct Answer</label>
    <select onchange="editImported(${i},'answer',this.value)">
@@ -1603,6 +1651,7 @@ async function saveImportedQuestions(){
   check(error);
   const start=Number(data?.[0]?.question_no||0);
   const payload=imported.map((q,i)=>({school_id:school.id,test_id:id,question_no:start+i+1,question:q.question.trim(),options:q.options.map(o=>o.trim()),answer:q.answer,explanation:q.explanation.trim()}));
+  if(imported.some(q=>q.table))payload.forEach((row,i)=>{row.table_data=imported[i].table||null;});
   const response=await db.from("questions").insert(payload);
   check(response.error);
   imported=[];previewSource=null;importWarnings=[];
