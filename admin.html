@@ -668,7 +668,26 @@ function istInput(value){
   .toISOString().slice(0,16);
 }
 
+let adminCurrentPage="dashboard",adminRestoring=false;
+function adminRouteKey(){return "katralix:admin-route:"+profile.user_id+":"+school.id;}
+function saveAdminRoute(){
+ if(adminRestoring||!profile||!school)return;
+ try{sessionStorage.setItem(adminRouteKey(),JSON.stringify({page:adminCurrentPage,exam:adminCurrentPage==="exams"?workspaceExamId:"",tab:workspaceTab,importOpen:adminCurrentPage==="exams"&&workspaceTab==="Questions"&&!$("import").hidden,result:$("resultTest").value,question:$("questionTest").value}));}catch{}
+}
+function restoreAdminRoute(){
+ let route={};try{route=JSON.parse(sessionStorage.getItem(adminRouteKey())||"{}")||{};}catch{}
+ const allowed=["dashboard","exams","students","results","analytics","settings","questions","import"];
+ const page=allowed.includes(route.page)?route.page:"dashboard";
+ adminRestoring=true;
+ try{
+  for(const [id,value] of [["resultTest",route.result],["questionTest",route.question]]){const el=$(id);if(el&&[...el.options].some(o=>o.value===value))el.value=value;}
+  navigate(page);
+  if(page==="exams"&&exams.some(e=>e.id===route.exam)){openExamWorkspace(route.exam);examTab(route.tab);if(route.importOpen&&workspaceTab==="Questions")$("import").hidden=false;}
+ }finally{adminRestoring=false;saveAdminRoute();}
+}
+window.addEventListener("pagehide",saveAdminRoute);
 function navigate(page,button){
+ adminCurrentPage=page;
  if(page!=="exams"&&workspaceExamId)closeExamWorkspace();
  const host=$("v3QuestionWorkspace");
  if(host){for(const id of ["questions","import"]){const section=$(id);if(page==="create"&&$("editExamId").value){host.append(section);}else if(section.parentElement===host){host.closest("main").append(section);}}}
@@ -679,6 +698,7 @@ function navigate(page,button){
  document.querySelectorAll(".nav").forEach(el=>{
   el.classList.remove("active");
  });
+ if(!button)button=[...document.querySelectorAll(".nav")].find(el=>el.getAttribute("onclick")?.includes("navigate(\x27"+page+"\x27"));
  if(button)button.classList.add("active");
 
  $("questionWorkspaceHint").hidden=!!$("editExamId").value;
@@ -688,6 +708,7 @@ function navigate(page,button){
  if(page==="analytics")renderAnalytics();
  if(page==="settings")fillSettings();
  if(page==="students"){studentTab("Directory");loadDirectory();loadResetRequests();}else{clearResetCredentials();}
+ saveAdminRoute();
 }
 
 async function fetchAll(table,configure){
@@ -755,7 +776,7 @@ async function init(){
   await refreshAll();
 
   $("loading").hidden=true;
-  navigate("dashboard");
+  restoreAdminRoute();
   loadResetRequests();
   setInterval(()=>{if(!document.hidden)loadResetRequests();},30000);
 
@@ -779,6 +800,8 @@ function updateHeader(){
 }
 
 async function logout(){
+ try{sessionStorage.removeItem(adminRouteKey());}catch{}
+ adminRestoring=true;
  await db.auth.signOut();
  location.replace("login.html");
 }
@@ -959,12 +982,12 @@ async function ensureEditable(id){
 let workspaceExamId="",workspaceTab="Overview",workspaceRevision=0;
 function examStatus(e){if(e.permanently_closed)return "Completed";if(!e.published)return "Draft";const start=Date.parse(e.start_at);if(!Number.isFinite(start))return "Published";return Date.now()<start?"Upcoming":Date.now()<start+Number(e.minutes)*60000?"Ongoing":"Completed";}
 function renderExams(){const q=$("examSearch").value.trim().toLowerCase(),s=$("examStatusFilter").value;const list=exams.filter(e=>(!s||examStatus(e)===s)&&[e.title,e.school_standard,e.section,e.exam_category].join(" ").toLowerCase().includes(q));$("examList").innerHTML=list.length?'<div class="examDirectoryRow examDirectoryHead"><span>Examination</span><span>Class</span><span>Status</span><span></span></div>'+list.map(e=>`<button class="examDirectoryRow examDirectoryButton" onclick="openExamWorkspace('${e.id}')"><strong>${esc(e.title)}</strong><span>${esc(e.exam_category||[e.school_standard,e.section].filter(Boolean).join(" · ")||"—")}</span><span><span class="examState ${examStatus(e).toLowerCase()}">${esc(examStatus(e)==="Upcoming"?"Published":examStatus(e))}</span></span><span>›</span></button>`).join(""):"<p>No examinations found.</p>";if(workspaceExamId&&!$("examWorkspace").hidden){if(exams.some(e=>e.id===workspaceExamId))renderExamWorkspace();else closeExamWorkspace();}}
-function closeExamWorkspace(){workspaceRevision++;workspaceExamId="";$("examWorkspace").hidden=true;$("examDirectory").hidden=false;for(const id of ["questions","import"]){const el=$(id);if(el.parentElement===$("examQuestionHost")){$("exams").parentElement.append(el);el.hidden=true;}}}
+function closeExamWorkspace(){workspaceRevision++;workspaceExamId="";$("examWorkspace").hidden=true;$("examDirectory").hidden=false;for(const id of ["questions","import"]){const el=$(id);if(el.parentElement===$("examQuestionHost")){$("exams").parentElement.append(el);el.hidden=true;}}saveAdminRoute();}
 function workspaceTabs(e){return [["Questions","Questions"],["Settings","Publication"],["Analytics","Analytics"]];}
 function arrangeExamTabs(e){const tabs=workspaceTabs(e),host=$("examWorkspaceTabs");for(const k of ["Overview","Students","Questions","Analytics","Settings"])$("examTab"+k).hidden=true;for(const [k,label] of tabs){const b=$("examTab"+k);b.hidden=false;b.textContent=label;host.append(b);}return tabs;}
 function openExamWorkspace(id){const e=exams.find(e=>e.id===id);if(!e)return;workspaceExamId=id;$("examDirectory").hidden=true;$("examWorkspace").hidden=false;examTab(arrangeExamTabs(e)[0][0]);window.scrollTo(0,0);}
-function examTab(t){const e=exams.find(x=>x.id===workspaceExamId);if(!e)return;const tabs=arrangeExamTabs(e);if(!tabs.some(([k])=>k===t))t=tabs[0][0];workspaceTab=t;for(const k of ["Overview","Students","Questions","Analytics","Settings"]){$("examPane"+k).hidden=k!==t;$("examTab"+k).setAttribute("aria-pressed",String(k===t));}renderExamWorkspace();if(t==="Questions"){const host=$("examQuestionHost");for(const id of ["questions","import"]){host.append($(id));$(id).hidden=id==="import";}$("questionTest").value=workspaceExamId;$("importTest").value=workspaceExamId;loadQuestions();}}
-function showExamImport(){$("importTest").value=workspaceExamId;$("import").hidden=false;$("import").scrollIntoView({behavior:"smooth",block:"start"});}
+function examTab(t){const e=exams.find(x=>x.id===workspaceExamId);if(!e)return;const tabs=arrangeExamTabs(e);if(!tabs.some(([k])=>k===t))t=tabs[0][0];workspaceTab=t;for(const k of ["Overview","Students","Questions","Analytics","Settings"]){$("examPane"+k).hidden=k!==t;$("examTab"+k).setAttribute("aria-pressed",String(k===t));}renderExamWorkspace();if(t==="Questions"){const host=$("examQuestionHost");for(const id of ["questions","import"]){host.append($(id));$(id).hidden=id==="import";}$("questionTest").value=workspaceExamId;$("importTest").value=workspaceExamId;loadQuestions();}saveAdminRoute();}
+function showExamImport(){$("importTest").value=workspaceExamId;$("import").hidden=false;$("import").scrollIntoView({behavior:"smooth",block:"start"});saveAdminRoute();}
 function renderExamWorkspace(){const e=exams.find(x=>x.id===workspaceExamId);if(!e)return;const id=e.id,rows=attempts.filter(a=>a.test_id===id).sort((a,b)=>Number(b.score)-Number(a.score)),ps=rows.map(a=>anaPct(a,e)).filter(v=>v!==null&&Number.isFinite(v));$("workspaceTitle").textContent=e.title;const state=examStatus(e);$("workspaceStatus").className="examState "+state.toLowerCase();$("workspaceStatus").textContent=state==="Upcoming"?"Published":state;$("workspaceMeta").innerHTML=[["Standard / Category",[e.exam_category||e.school_standard||"—",e.section?"Section "+e.section:""].filter(Boolean).join(" · ")],["Duration",e.minutes+" minutes"],["Start (IST)",e.start_at?fmt(e.start_at):"Not scheduled"],["End (IST)",e.start_at?fmt(new Date(Date.parse(e.start_at)+Number(e.minutes)*60000).toISOString()):"Not scheduled"]].map(([k,v])=>'<div><span class="muted">'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join("");const tabs=arrangeExamTabs(e);if(!tabs.some(([k])=>k===workspaceTab)){examTab(tabs[0][0]);return;}const stats=(items)=>'<div class="grid">'+items.map(([k,v])=>`<div class="stat">${esc(k)}<strong>${esc(v)}</strong></div>`).join("")+'</div>';const pct=v=>v===null?"—":anaFmt(v)+"%";
 $("examPaneAnalytics").innerHTML='<h2>Examination Report</h2>'+stats([["Completed submissions",rows.length],["Average",pct(anaAvg(ps))],["Highest",pct(ps.length?Math.max(...ps):null)]])+'<h3>Students who completed the examination</h3><input id="workspaceResultSearch" placeholder="Search student name or ID" oninput="renderWorkspaceReport()"><div id="workspaceReportRows"></div><div class="actions"><button class="btn danger" onclick="exportWorkspaceReport(false)">Download PDF</button><button class="btn success" onclick="exportWorkspaceReport(true)">Download Excel</button><button class="btn secondary" onclick="refreshAll()">Refresh report</button></div>';renderWorkspaceReport();
 $("examPaneSettings").innerHTML=`<h2>Examination Publication</h2><p class="muted">Access: ${esc(e.access_type||"legacy")}</p><div class="examSettings"><button class="btn secondary" onclick="copyLink('${id}')">Copy exam link</button><button class="btn secondary" onclick="openStudent('${id}')">Preview exam</button><button class="btn secondary" onclick="editExam('${id}')">Edit examination / schedule</button><button class="btn ${e.published?"danger":"success"}" onclick="togglePublish('${id}')" ${state==="Completed"?"disabled":""}>${e.published?"Unpublish":"Publish"} examination</button><button class="btn secondary" onclick="toggleSheet('${id}')">${e.release_answer_sheet?"Withdraw":"Authorize"} answer sheets</button><button class="btn danger" onclick="deleteExam('${id}')">Delete examination</button></div>`;}
