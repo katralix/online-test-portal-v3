@@ -52,7 +52,6 @@
           found.warnings.push("A Word matching table has merged or irregular cells. Check its extracted text and add the grid manually.");
         }
       }
-      const content = Array.from(node.childNodes, read).join("");
       if (node.tagName === "OL") {
         const first = Number(node.getAttribute("start")) || 1;
         return "\n" + Array.from(node.children).map((item, index) => {
@@ -60,6 +59,7 @@
           return /^\s*(?:\d+[.)]|[A-D][.)])/i.test(line) ? line : (first + index) + ". " + line;
         }).join("\n") + "\n";
       }
+      const content = Array.from(node.childNodes, read).join("");
       return /^(P|DIV|LI|TR|H[1-6])$/.test(node.tagName) ? content + "\n" :
         /^(TD|TH)$/.test(node.tagName) ? content + "\t" : content;
     }
