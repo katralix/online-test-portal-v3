@@ -375,7 +375,7 @@
     };
   }
 
-  async function extractPDF(file, onProgress) {
+  async function extractPDF(file, onProgress, transformPage) {
     if (!file) {
       throw new Error("Select a PDF file.");
     }
@@ -440,7 +440,8 @@
           rows.push(line.join(" "));
         }
 
-        pages.push(rows.join("\n"));
+        const pageText = rows.join("\n");
+        pages.push(transformPage ? transformPage(content.items, pageText) : pageText);
       }
 
     } finally {
