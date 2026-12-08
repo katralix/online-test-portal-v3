@@ -6,7 +6,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Katralix | Online Examination Portal</title>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="https://cdn.jsdelivr.net/npm/pdfmake@0.2.20/build/pdfmake.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfmake@0.2.20/build/vfs_fonts.js"></script>
 <script src="config.js"></script>
 
 <style>
@@ -2244,17 +2245,16 @@ async function submitExam(automatic=false){
 }
 
 async function katralixPdf(title,school,sections,filename){
- if(!window.jspdf?.jsPDF)throw Error("PDF library unavailable. Please refresh.");
- await document.fonts.ready;
- const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",compress:true}), canvas=document.createElement("canvas");canvas.width=1240;canvas.height=1754;const c=canvas.getContext("2d");let y=0,page=0;
- const logo=new Image();logo.src="katralix.svg";await logo.decode().catch(()=>{});
- const font=(size,bold=false)=>{c.font=(bold?"bold ":"")+size+"px Arial, sans-serif";};
- function start(){page++;c.fillStyle="#fff";c.fillRect(0,0,1240,1754);c.fillStyle="#14263d";c.fillRect(0,0,1240,155);if(logo.naturalWidth)c.drawImage(logo,55,35,80,80);c.fillStyle="#fff";font(42,true);c.fillText("Katralix",155,72);font(24);c.fillText("Examination Management System",155,112);y=195;}
- function finish(){c.fillStyle="#64748b";font(22);c.fillText("Katralix  |  "+page,55,1700);if(page>1)doc.addPage();doc.addImage(canvas.toDataURL("image/jpeg",0.82),"JPEG",0,0,210,297,undefined,"FAST");}
- function line(value,size=28,bold=false,color="#172033"){font(size,bold);const words=String(value??"").split(/\s+/);let row="";const emit=t=>{if(y+size+12>1640){finish();start();font(size,bold);}c.fillStyle=color;c.fillText(t,60,y);y+=size+13;};for(const w of words){const next=row?row+" "+w:w;if(c.measureText(next).width>1120&&row){emit(row);row=w;}else row=next;while(c.measureText(row).width>1120){let n=row.length;while(n>1&&c.measureText(row.slice(0,n)).width>1120)n--;emit(row.slice(0,n));row=row.slice(n);}}if(row)emit(row);}
- start();line(school,36,true);line(title,38,true);y+=15;
- for(const section of sections){if(y>1510){finish();start();}line(section.heading,31,true,"#14263d");for(const row of section.lines)line(typeof row==="string"?row:row.text,27,false,typeof row==="string"?"#172033":row.color);y+=24;}
- finish();doc.save(filename);
+ if(!window.pdfMake)throw Error("PDF library unavailable. Please refresh.");
+ const tamil="https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/notosanstamil/NotoSansTamil%5Bwdth%2Cwght%5D.ttf";
+ const fonts={Roboto:{normal:"Roboto-Regular.ttf",bold:"Roboto-Medium.ttf",italics:"Roboto-Italic.ttf",bolditalics:"Roboto-MediumItalic.ttf"},Tamil:{normal:tamil,bold:tamil,italics:tamil,bolditalics:tamil}};
+ const runs=value=>String(value??"").split(/([\u0B80-\u0BFF\u200C\u200D]+)/u).filter(Boolean).map(t=>({text:t,font:/[\u0B80-\u0BFF]/u.test(t)?"Tamil":"Roboto"}));
+ const logoResponse=await fetch("katralix.svg");if(!logoResponse.ok)throw Error("Unable to load Katralix logo.");
+ const logo=await logoResponse.text();
+ const content=[{text:runs(school),fontSize:17,bold:true,margin:[0,0,0,5]},{text:runs(title),fontSize:20,bold:true,margin:[0,0,0,16]}];
+ for(const section of sections){content.push({text:runs(section.heading),fontSize:13,bold:true,color:"#14263d",margin:[0,9,0,5],headlineLevel:1});for(const row of section.lines){content.push({text:runs(typeof row==="string"?row:row.text),color:typeof row==="string"?"#172033":row.color,margin:[0,0,0,4]});}}
+ const definition={pageSize:"A4",pageMargins:[36,88,36,48],compress:true,defaultStyle:{font:"Roboto",fontSize:11,lineHeight:1.15},header:()=>({stack:[{canvas:[{type:"rect",x:0,y:0,w:595.28,h:72,color:"#14263d"}]},{columns:[{svg:logo,width:42},{stack:[{text:"Katralix",fontSize:22,bold:true,color:"#ffffff"},{text:"Examination Management System",fontSize:10,color:"#ffffff"}]}],columnGap:12,margin:[36,-58,36,0]}]}),footer:(current,total)=>({columns:[{text:"Katralix",color:"#64748b"},{text:current+" / "+total,alignment:"right",color:"#64748b"}],margin:[36,12,36,0],fontSize:9}),content,pageBreakBefore:(node,following)=>node.headlineLevel===1&&following.length===0};
+ await new Promise((resolve,reject)=>{try{const pdf=window.pdfMake.createPdf(definition,undefined,fonts);pdf.getBlob(blob=>{try{const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);resolve();}catch(e){reject(e);}});}catch(e){reject(e);}});
 }
 function katralixPdfName(...parts){return parts.map(p=>String(p??"").replace(/[<>:"/\\|?*\x00-\x1f]/g," ").trim()).filter(Boolean).join(" - ")+".pdf";}
 async function downloadAnswerSheet(id,legacy){
