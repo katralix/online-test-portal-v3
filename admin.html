@@ -967,7 +967,7 @@ function examTab(t){const e=exams.find(x=>x.id===workspaceExamId);if(!e)return;c
 function showExamImport(){$("importTest").value=workspaceExamId;$("import").hidden=false;$("import").scrollIntoView({behavior:"smooth",block:"start"});}
 function renderExamWorkspace(){const e=exams.find(x=>x.id===workspaceExamId);if(!e)return;const id=e.id,rows=attempts.filter(a=>a.test_id===id).sort((a,b)=>Number(b.score)-Number(a.score)),ps=rows.map(a=>anaPct(a,e)).filter(v=>v!==null&&Number.isFinite(v));$("workspaceTitle").textContent=e.title;const state=examStatus(e);$("workspaceStatus").className="examState "+state.toLowerCase();$("workspaceStatus").textContent=state==="Upcoming"?"Published":state;$("workspaceMeta").innerHTML=[["Standard / Category",[e.exam_category||e.school_standard||"—",e.section?"Section "+e.section:""].filter(Boolean).join(" · ")],["Duration",e.minutes+" minutes"],["Start (IST)",e.start_at?fmt(e.start_at):"Not scheduled"],["End (IST)",e.start_at?fmt(new Date(Date.parse(e.start_at)+Number(e.minutes)*60000).toISOString()):"Not scheduled"]].map(([k,v])=>'<div><span class="muted">'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join("");const tabs=arrangeExamTabs(e);if(!tabs.some(([k])=>k===workspaceTab)){examTab(tabs[0][0]);return;}const stats=(items)=>'<div class="grid">'+items.map(([k,v])=>`<div class="stat">${esc(k)}<strong>${esc(v)}</strong></div>`).join("")+'</div>';const pct=v=>v===null?"—":anaFmt(v)+"%";
 $("examPaneAnalytics").innerHTML='<h2>Examination Report</h2>'+stats([["Completed submissions",rows.length],["Average",pct(anaAvg(ps))],["Highest",pct(ps.length?Math.max(...ps):null)]])+'<h3>Students who completed the examination</h3><input id="workspaceResultSearch" placeholder="Search student name or ID" oninput="renderWorkspaceReport()"><div id="workspaceReportRows"></div><div class="actions"><button class="btn danger" onclick="exportWorkspaceReport(false)">Download PDF</button><button class="btn success" onclick="exportWorkspaceReport(true)">Download Excel</button><button class="btn secondary" onclick="refreshAll()">Refresh report</button></div>';renderWorkspaceReport();
-$("examPaneSettings").innerHTML=`<h2>Examination Publication</h2><p class="muted">Access: ${esc(e.access_type||"legacy")}</p><div class="examSettings"><button class="btn secondary" onclick="copyLink('${id}')">Copy exam link</button><button class="btn secondary" onclick="openStudent('${id}')">Open exam</button><button class="btn secondary" onclick="editExam('${id}')">Edit examination / schedule</button><button class="btn ${e.published?"danger":"success"}" onclick="togglePublish('${id}')" ${state==="Completed"?"disabled":""}>${e.published?"Unpublish":"Publish"} examination</button><button class="btn secondary" onclick="toggleSheet('${id}')">${e.release_answer_sheet?"Withdraw":"Authorize"} answer sheets</button><button class="btn danger" onclick="deleteExam('${id}')">Delete examination</button></div>`;}
+$("examPaneSettings").innerHTML=`<h2>Examination Publication</h2><p class="muted">Access: ${esc(e.access_type||"legacy")}</p><div class="examSettings"><button class="btn secondary" onclick="copyLink('${id}')">Copy exam link</button><button class="btn secondary" onclick="openStudent('${id}')">Preview exam</button><button class="btn secondary" onclick="editExam('${id}')">Edit examination / schedule</button><button class="btn ${e.published?"danger":"success"}" onclick="togglePublish('${id}')" ${state==="Completed"?"disabled":""}>${e.published?"Unpublish":"Publish"} examination</button><button class="btn secondary" onclick="toggleSheet('${id}')">${e.release_answer_sheet?"Withdraw":"Authorize"} answer sheets</button><button class="btn danger" onclick="deleteExam('${id}')">Delete examination</button></div>`;}
 function workspaceReportData(){const e=exams.find(x=>x.id===workspaceExamId);if(!e)return [];const rows=attempts.filter(a=>a.test_id===e.id).sort((a,b)=>Number(b.score)-Number(a.score)||Date.parse(a.submitted_at)-Date.parse(b.submitted_at));let rank=0,last=null;return rows.map((a,i)=>{const s=Number(a.score);if(i===0||s!==last)rank=i+1;last=s;return [rank,String(a.student_name||""),String(a.student_id||""),s,Number(a.correct),Number(a.wrong),Number(a.unanswered),fmt(a.submitted_at)];});}
 const workspaceReportHeaders=["Rank","Student Name","Student ID","Score","Correct","Wrong","Unanswered","Submitted (IST)"];
 function historyFor(a){return attemptHistory.filter(h=>h.test_id===a.test_id&&String(h.student_id).trim().toLowerCase()===String(a.student_id).trim().toLowerCase());}
@@ -1002,8 +1002,47 @@ async function copyLink(id){
  }
 }
 
-function openStudent(id){
- window.open(studentLink(id),"_blank","noopener");
+let teacherPreviewVersion=0;
+async function openStudent(id){
+ const e=exams.find(x=>x.id===id);
+ if(!e||!school)return;
+ const version=++teacherPreviewVersion;
+ document.getElementById("teacherExamPreview")?.remove();
+ const dialog=document.createElement("dialog");
+ dialog.id="teacherExamPreview";
+ dialog.style.cssText="position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;background:#f4f6f8;color:#17202a;z-index:9999";
+ dialog.innerHTML='<div style="height:100%;display:flex;flex-direction:column"><div style="background:#17202a;color:white;padding:12px;display:flex;align-items:center;gap:12px;justify-content:space-between"><div><strong>Teacher preview · '+esc(e.title)+'</strong><div style="font-size:12px">Preview only — answers are not recorded</div></div><button type="button" class="btn danger" data-exit>Exit preview</button></div><div data-preview-body style="flex:1;min-height:0;overflow:auto;padding:12px">Loading questions…</div></div>';
+ document.body.append(dialog);
+ const close=()=>{++teacherPreviewVersion;dialog.remove();};
+ dialog.querySelector("[data-exit]").onclick=close;
+ dialog.addEventListener("cancel",ev=>{ev.preventDefault();close();});
+ dialog.showModal();
+ const host=dialog.querySelector("[data-preview-body]");
+ try{
+  const list=await fetchAll("questions",q=>q.eq("school_id",school.id).eq("test_id",id).order("question_no").order("id"));
+  if(version!==teacherPreviewVersion)return;
+  if(!list.length){host.textContent="No questions added yet.";return;}
+  let current=0;const answers=new Map(),visited=new Set(),review=new Set();
+  const render=()=>{
+   if(version!==teacherPreviewVersion)return;
+   const q=list[current];visited.add(current);
+   const table=Array.isArray(q.table_data)?{rows:q.table_data,header:true,merges:[]}:q.table_data;
+   host.innerHTML='<style>#teacherExamPreview .tpGrid{display:grid;grid-template-columns:minmax(0,1fr) 78px 220px;gap:12px;align-items:start}#teacherExamPreview .tpPalette{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}#teacherExamPreview .tpQuestion{white-space:pre-wrap;overflow-wrap:anywhere}#teacherExamPreview .tpControls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}@media(max-width:700px){#teacherExamPreview .tpGrid{grid-template-columns:minmax(0,1fr) 62px}#teacherExamPreview .tpNav{grid-column:1/-1}#teacherExamPreview .tpPalette{grid-template-columns:repeat(8,minmax(0,1fr))}}</style><div class="tpGrid"><section class="card"><strong>Question '+(current+1)+' of '+list.length+'</strong><p class="tpQuestion">'+esc(q.question)+'</p><div style="overflow:auto">'+tableMarkup(table)+'</div><div data-preview-image></div>'+letters.map((l,i)=>'<p class="tpQuestion"><strong>'+esc(adminOptionLabel(l,id))+'.</strong> '+esc(getOption(q,l,i))+'</p>').join("")+'</section><section class="card" style="padding:6px;display:grid;gap:8px">'+letters.map((l,i)=>'<button type="button" class="btn '+(answers.get(current)===l?'success':'secondary')+'" data-answer="'+l+'" aria-pressed="'+(answers.get(current)===l)+'">'+esc(adminOptionLabel(l,id))+'</button>').join("")+'</section><section class="card tpNav"><strong>Question palette</strong><p>'+answers.size+' / '+list.length+' answered</p><div class="tpPalette">'+list.map((_,i)=>'<button type="button" class="btn secondary" style="padding:7px 2px;'+(i===current?'outline:2px solid #2563eb;':'')+(review.has(i)?'background:#ddd6fe;color:#4c1d95;':answers.has(i)?'background:#bbf7d0;color:#14532d;':visited.has(i)?'background:#fee2e2;color:#991b1b;':'')+'" data-jump="'+i+'">'+(i+1)+'</button>').join("")+'</div><small>Green: answered · Red: visited · Purple: review</small></section></div><div class="tpControls"><button class="btn secondary" data-prev '+(current===0?'disabled':'')+'>Previous</button><button class="btn secondary" data-clear>Clear response</button><button class="btn secondary" data-review>'+ (review.has(current)?'Remove review':'Mark for review')+'</button><button class="btn" data-next '+(current===list.length-1?'disabled':'')+'>Next</button></div>';
+   host.querySelectorAll("[data-answer]").forEach(b=>b.onclick=()=>{answers.set(current,b.dataset.answer);render();});
+   host.querySelectorAll("[data-jump]").forEach(b=>b.onclick=()=>{current=Number(b.dataset.jump);render();});
+   host.querySelector("[data-prev]").onclick=()=>{if(current>0){current--;render();}};
+   host.querySelector("[data-next]").onclick=()=>{if(current<list.length-1){current++;render();}};
+   host.querySelector("[data-clear]").onclick=()=>{answers.delete(current);render();};
+   host.querySelector("[data-review]").onclick=()=>{if(review.has(current))review.delete(current);else review.add(current);render();};
+   const node=host.querySelector("[data-preview-image]");
+   if(q.image_data){
+    const show=url=>{if(!node.isConnected)return;const img=document.createElement("img");img.alt="Question image";img.style.cssText="max-width:100%;max-height:420px;object-fit:contain";img.src=url;node.replaceChildren(img);};
+    if(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(q.image_data))show(q.image_data);
+    else if(q.image_data.startsWith(school.id+"/"+id+"/")){node.textContent="Loading image…";db.storage.from("question-images").createSignedUrl(q.image_data,300).then(({data,error})=>{if(error)throw error;show(data.signedUrl);}).catch(()=>{if(node.isConnected)node.textContent="Image unavailable.";});}
+   }
+  };
+  render();
+ }catch(error){if(version===teacherPreviewVersion)host.textContent=error.message||"Unable to load preview.";}
 }
 
 async function editExam(id){
