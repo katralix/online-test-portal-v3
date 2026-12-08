@@ -544,6 +544,48 @@
       }
       try{const marker=tableLine(rows);grids.push({left,right,bottom:lower,top,used,marker});}catch{}
     }
+    // Fallback for serial-number tables: infer columns from repeated row alignment.
+    const usable=items.filter(t=>t.str?.trim()&&!grids.some(g=>g.used.has(t)));
+    const lines=[];
+    for(const t of usable.sort((a,b)=>b.transform[5]-a.transform[5])){
+      let l=lines.find(l=>Math.abs(l.y-t.transform[5])<3);
+      if(!l){l={y:t.transform[5],items:[]};lines.push(l);}
+      l.items.push(t);
+    }
+    for(const l of lines){
+      const ordered=l.items.slice().sort((a,b)=>a.transform[4]-b.transform[4]);
+      for(const head of ordered){
+        if(!/^Sl\.?\s*(?:No\.?)?$/i.test(head.str.trim()))continue;
+        const left=head.transform[4], right=left+page.view[2]*0.43;
+        const heads=ordered.filter(t=>t.transform[4]>=left-1&&t.transform[4]<right);
+        const starts=[left];
+        for(const t of heads.slice(1)){
+          const x=t.transform[4];if(x-starts[starts.length-1]>18)starts.push(x);
+        }
+        if(starts.length<3||starts.length>5)continue;
+        const local=usable.filter(t=>t.transform[4]>=left-5&&t.transform[4]<right&&t.transform[5]<=l.y+2&&t.transform[5]>l.y-250);
+        const nums=local.filter(t=>Math.abs(t.transform[4]-left)<18&&/^\d+\.?$/.test(t.str.trim())).sort((a,b)=>b.transform[5]-a.transform[5]);
+        const seq=[];
+        for(const t of nums){if(parseInt(t.str,10)===seq.length+1)seq.push(t);else if(seq.length)break;}
+        if(seq.length<2)continue;
+        const bounds=[l.y+3,...seq.map(t=>t.transform[5]+4)];
+        const rows=[],used=new Set();
+        for(let i=0;i<bounds.length;i++){
+          const low=i+1<bounds.length?bounds[i+1]:seq[seq.length-1].transform[5]-4;
+          const cells=starts.map(()=>[]);
+          for(const t of local){
+            const x=t.transform[4],y=t.transform[5];if(y>=bounds[i]||y<low)continue;
+            let c=starts.length-1;while(c>0&&x<starts[c]-4)c--;
+            cells[c].push(t);
+          }
+          rows.push(cells.map(c=>c.sort((a,b)=>Math.abs(a.transform[5]-b.transform[5])>3?b.transform[5]-a.transform[5]:a.transform[4]-b.transform[4]).map(t=>t.str.trim()).join(" ")));
+          cells.flat().forEach(t=>used.add(t));
+        }
+        if(rows.some(row=>row.some(v=>!v))||rows.slice(1).some((row,i)=>parseInt(row[0],10)!==i+1))continue;
+        if(grids.some(g=>[...used].some(t=>g.used.has(t))))continue;
+        try{grids.push({left,right,top:l.y+3,bottom:seq[seq.length-1].transform[5]-4,used,marker:tableLine(rows)});}catch{}
+      }
+    }
     return grids;
   }
 
