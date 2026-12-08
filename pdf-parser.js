@@ -401,7 +401,7 @@
     return "KAT_TABLE:"+encodeURIComponent(JSON.stringify({rows:rows.map(r=>Array.from({length:n},(_,i)=>r[i]||"")),header:true,merges:[]}));
   }
   async function extractWord(file) {
-    if (!window.JSZip) throw Error("Word ZIP reader unavailable. Refresh the page.");
+    if (!window.JSZip) return extractWordLegacy(file);
     const zip=await window.JSZip.loadAsync(await file.arrayBuffer());
     const xml=await zip.file("word/document.xml").async("string");
     const doc=new DOMParser().parseFromString(xml,"application/xml");
