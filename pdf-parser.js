@@ -358,6 +358,18 @@
 
   function validate(question) {
     const errors = [];
+    if(question.table_data!=null){
+      const t=question.table_data;
+      if(!t||typeof t!=="object"||!Array.isArray(t.rows)||typeof t.header!=="boolean"||!Array.isArray(t.merges)){
+        errors.push("Invalid table structure: rows, header and merges are required.");
+      }else{
+        const n=t.rows[0]?.length;
+        if(!n||n>8||!t.rows.length||t.rows.length>20||t.rows.some(r=>!Array.isArray(r)||r.length!==n||r.some(v=>typeof v!=="string"||v.length>1000)))errors.push("Table exceeds editor limits or has inconsistent columns.");
+        if(t.merges.some(m=>!Array.isArray(m)||m.length!==4||!m.every(Number.isInteger)||m[0]<0||m[1]<0||m[2]<m[0]||m[3]<m[1]||m[2]>=t.rows.length||m[3]>=n))errors.push("Invalid merged cells.");
+        const pgJson=v=>Array.isArray(v)?"["+v.map(pgJson).join(", ")+"]":v!==null&&typeof v==="object"?"{"+Object.entries(v).map(([k,x])=>JSON.stringify(k)+": "+pgJson(x)).join(", ")+"}":JSON.stringify(v);
+        if(new TextEncoder().encode(pgJson(t)).length>16000)errors.push("Table exceeds the database limit of 16,000 bytes. Shorten or split the table.");
+      }
+    }
 
     if (!String(question.question || "").trim()) {
       errors.push("Question text is missing.");
