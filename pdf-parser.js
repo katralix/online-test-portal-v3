@@ -486,15 +486,25 @@
     }
     const unique=values=>values.sort((a,b)=>a-b).filter((v,i,a)=>!i||v-a[i-1]>2);
     const covers=(lines,k,l,r)=>{let end=l;for(const s of lines.filter(s=>Math.abs(s.k-k)<2).sort((a,b)=>a.l-b.l)){if(s.l<=end+2&&s.r>end)end=s.r;}return end>=r-2;};
+    // Join touching cell border segments on the same horizontal axis.
+    const mergedH=[];
+    for(const k of unique(H.map(h=>h.k))){
+      const spans=H.filter(h=>Math.abs(h.k-k)<2).sort((a,b)=>a.l-b.l);
+      let run=null;
+      for(const h of spans){
+        if(run&&h.l<=run.r+2)run.r=Math.max(run.r,h.r);
+        else {run={k,l:h.l,r:h.r};mergedH.push(run);}
+      }
+    }
     const grids=[];
-    for(const h of H){
+    for(const h of mergedH.sort((a,b)=>(b.r-b.l)-(a.r-a.l))){
       const xs=unique(V.filter(v=>v.k>=h.l-2&&v.k<=h.r+2&&v.l<=h.k+2&&v.r>=h.k-2).map(v=>v.k));
       if(xs.length<3||xs.length>9)continue;
       const left=xs[0],right=xs[xs.length-1];
       const ys=unique(H.filter(v=>covers(H,v.k,left,right)).map(v=>v.k)).filter(y=>xs.every(x=>covers(V,x,Math.min(y,h.k),Math.max(y,h.k))));
       if(ys.length<3||ys.length>21)continue;
       const bottom=ys[0],top=ys[ys.length-1];
-      if(grids.some(g=>Math.abs(g.left-left)<2&&Math.abs(g.top-top)<2))continue;
+      if(grids.some(g=>Math.abs(g.left-left)<2&&Math.abs(g.right-right)<2&&Math.abs(g.top-top)<2))continue;
       const cells=Array.from({length:ys.length-1},()=>Array.from({length:xs.length-1},()=>[])), used=new Set();
       for(const item of items){
         if(!item.str?.trim())continue;
@@ -568,6 +578,10 @@
 
         const page = await pdf.getPage(pageNo);
         const content = await page.getTextContent();
+        const height=page.view[3]-page.view[1];
+        const plain=content.items.filter(t=>typeof t.str==="string").map(t=>t.str.trim()).join(" ");
+        if(pageNo===1&&/\bINSTRUCTIONS\b/i.test(plain)&&/TEST BOOKLET/i.test(plain)&&!/\([aA]\)\s/.test(plain))continue;
+        content.items=content.items.filter(t=>!t.transform||((Math.abs(t.transform[1])<0.5&&Math.abs(t.transform[2])<0.5)&&!(/^\d{1,4}$/.test(t.str?.trim()||"")&&(t.transform[5]<height*0.065||t.transform[5]>height*0.96))));
 
         const rows = [];
         const grids=await pdfGrids(page,content.items).catch(()=>[]);
@@ -607,8 +621,8 @@
         }
 
         // Strip isolated numeric page labels only at page edges, not numbered question statements.
-        if(/^\\d{1,4}$/.test(rows[0]?.trim()||""))rows.shift();
-        if(/^\\d{1,4}$/.test(rows[rows.length-1]?.trim()||""))rows.pop();
+        if(/^\d{1,4}$/.test(rows[0]?.trim()||""))rows.shift();
+        if(/^\d{1,4}$/.test(rows[rows.length-1]?.trim()||""))rows.pop();
         pages.push(rows.join("\n"));
       }
 
