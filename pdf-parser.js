@@ -71,7 +71,7 @@
   }
 
   function isPageNumber(line) {
-    return /^page\s+\d+(?:\s+of\s+\d+)?$/i.test(line);
+    return /^(?:page\s*[:.-]?\s*\d+(?:\s*(?:of|\/)\s*\d+)?|[-–—]\s*\d+\s*[-–—]|\d+\s*\/\s*\d+|பக்கம்\s*\d+)$/i.test(line);
   }
 
   function parseAnswerKey(text) {
@@ -194,8 +194,23 @@
       activeOption = -1;
     }
 
-    for (const rawLine of lines) {
-      const line = rawLine.trim();
+    let preamble=false;
+    for (let li=0;li<lines.length;li++) {
+      const line = lines[li].trim();
+      if(!current&&!keyMode&&/^(?:general\s+instructions|instructions(?:\s+to\s+candidates)?|directions|வழிமுறைகள்|அறிவுறுத்தல்கள்)\s*[:.]?$/i.test(line)){preamble=true;continue;}
+      if(preamble&&!current){
+        const candidate=questionStart(line);
+        if(!candidate)continue;
+        let seen=-1;
+        for(let j=li+1;j<Math.min(lines.length,li+100);j++){
+          const op=optionStart(lines[j]);
+          if(op&&LETTERS.indexOf(op.letter)===seen+1)seen++;
+          if(seen===3)break;
+          if(questionStart(lines[j])&&seen<0)break;
+        }
+        if(seen!==3)continue;
+        preamble=false;
+      }
 
       if (!line || isPageNumber(line)) continue;
 
@@ -591,6 +606,9 @@
           rows.push(line.join(" "));
         }
 
+        // Strip isolated numeric page labels only at page edges, not numbered question statements.
+        if(/^\\d{1,4}$/.test(rows[0]?.trim()||""))rows.shift();
+        if(/^\\d{1,4}$/.test(rows[rows.length-1]?.trim()||""))rows.pop();
         pages.push(rows.join("\n"));
       }
 
