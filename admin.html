@@ -1009,7 +1009,8 @@ function attemptControls(a){const h=historyFor(a);return '<span class="pastScore
 function archivedReport(id){const rows=attemptHistory.filter(h=>h.test_id===id);return rows.length?'<h3>Archived attempts</h3>'+anaTable(["Student","ID","Score","Submitted","Reset at"],rows.map(h=>[h.student_name,h.student_id,h.score,fmt(h.submitted_at),fmt(h.archived_at)])):"";}
 async function resetAttempt(id){const a=attempts.find(x=>x.id===id);if(!a)return; if(!confirm("Archive score "+a.score+" for "+a.student_name+" and allow a fresh attempt if the exam is open?"))return;try{const {error}=await db.rpc("reset_completed_attempt",{p_attempt:id});check(error);await refreshAll();if(workspaceExamId)renderExamWorkspace();notify("Attempt archived and reset.");}catch(e){notify(e.message,true);}}
 function renderWorkspaceReport(){const host=$("workspaceReportRows");if(!host)return;const q=$("workspaceResultSearch").value.trim().toLowerCase();const rows=workspaceReportData().filter(r=>[r[1],r[2]].some(v=>v.toLowerCase().includes(q)));host.innerHTML=(rows.length?'<div class="table-wrap"><table><thead><tr>'+[...workspaceReportHeaders,"Previous scores / Reset"].map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>{const a=attempts.find(x=>x.test_id===workspaceExamId&&String(x.student_id)===r[2]&&fmt(x.submitted_at)===r[7]);return '<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'<td>'+(a?attemptControls(a):"")+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="muted">No submitted results found.</p>')+archivedReport(workspaceExamId);}
-function exportWorkspaceReport(excel){try{const e=exams.find(x=>x.id===workspaceExamId),rows=workspaceReportData();if(!e||!rows.length)throw new Error("No submitted results to export.");const name="Katralix-"+e.slug+"-Results";if(excel){const sheet=XLSX.utils.aoa_to_sheet([[school.name],[e.title],["Completed submissions",rows.length],[],workspaceReportHeaders,...rows]);sheet["!cols"]=[8,28,18,12,12,12,15,28].map(wch=>({wch}));const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Results");XLSX.writeFile(book,name+".xlsx");}else{const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:"landscape"});doc.setFontSize(16);doc.text(school.name,14,16);doc.setFontSize(11);doc.text(e.title,14,24);doc.text("Completed submissions: "+rows.length,14,31);doc.autoTable({startY:37,head:[workspaceReportHeaders],body:rows,styles:{fontSize:9},headStyles:{fillColor:[20,38,61]}});doc.save(name+".pdf");}}catch(error){notify(error.message,true);}}
+function katralixFilename(...parts){return parts.map(p=>String(p??"").replace(/[<>:"/\\|?*\x00-\x1f]/g," ").replace(/\s+/g," ").trim().replace(/[. ]+$/g,"")).filter(Boolean).join(" - ");}
+function exportWorkspaceReport(excel){try{const e=exams.find(x=>x.id===workspaceExamId),rows=workspaceReportData();if(!e||!rows.length)throw new Error("No submitted results to export.");const name=katralixFilename(e.title,"Katralix Report");if(excel){const sheet=XLSX.utils.aoa_to_sheet([[school.name],[e.title],["Completed submissions",rows.length],[],workspaceReportHeaders,...rows]);sheet["!cols"]=[8,28,18,12,12,12,15,28].map(wch=>({wch}));const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Results");XLSX.writeFile(book,name+".xlsx");}else{const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:"landscape"});doc.setFontSize(16);doc.text(school.name,14,16);doc.setFontSize(11);doc.text(e.title,14,24);doc.text("Completed submissions: "+rows.length,14,31);doc.autoTable({startY:37,head:[workspaceReportHeaders],body:rows,styles:{fontSize:9},headStyles:{fillColor:[20,38,61]}});doc.save(name+".pdf");}}catch(error){notify(error.message,true);}}
 async function toggleSheet(id){
  const e=exams.find(x=>x.id===id); if(!e)return;
  if(!confirm(e.release_answer_sheet?'Withdraw access to answer sheets?':(['public','legacy'].includes(e.access_type)?'Authorize answer sheets immediately after individual submission? Other candidates may still be taking the exam.':'Authorize answer sheets? Students can access them only after global closure and finalization.')))return;
@@ -1781,7 +1782,7 @@ function exportExcel(){
 
   const book=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book,sheet,"Results");
-  XLSX.writeFile(book,"Examination-Results.xlsx");
+  XLSX.writeFile(book,katralixFilename(exportTitle(),"Katralix Report")+".xlsx");
 
  }catch(error){
   notify(error.message,true);
@@ -1812,7 +1813,7 @@ function exportPDF(){
    headStyles:{fillColor:[20,38,61]}
   });
 
-  doc.save("Examination-Results.pdf");
+  doc.save(katralixFilename(exportTitle(),"Katralix Report")+".pdf");
 
  }catch(error){
   notify(error.message,true);
@@ -1849,7 +1850,7 @@ async function renderAnalytics(){
  $("anaQuestions").hidden=false;$("anaQuestions").textContent="Loading question analysis…";
  try{const qs=await fetchAll("questions",q=>q.eq("school_id",school.id).eq("test_id",selected).order("question_no").order("id"));if(revision!==anaRevision)return;const h=["Question","Correct","Wrong","Unanswered","Accuracy %"];const detail=qs.map(q=>{let c=0,w=0,u=0;for(const a of rows){const v=a.answers?.[q.id];if(!letters.includes(v))u++;else if(v===q.answer)c++;else w++;}return [q.question_no,c,w,u,anaFmt(c+w?100*c/(c+w):null)];});$("anaQuestions").innerHTML='<h2>Question-wise performance</h2>'+anaTable(h,detail);anaQuestionExport=[h,...detail];}catch(e){if(revision===anaRevision)$("anaQuestions").textContent="Question analysis unavailable: "+e.message;}
 }
-function exportAnalytics(){try{if(anaExport.length<2)throw Error("No analytics to export.");const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([[school.name],...anaExport]),"Analytics");if(anaQuestionExport.length)XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(anaQuestionExport),"Questions");XLSX.writeFile(book,"V3-Analytics.xlsx");}catch(e){notify(e.message,true);}}
+function exportAnalytics(){try{if(anaExport.length<2)throw Error("No analytics to export.");const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([[school.name],...anaExport]),"Analytics");if(anaQuestionExport.length)XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(anaQuestionExport),"Questions");XLSX.writeFile(book,katralixFilename($("anaMode").value==="test"?(exams.find(e=>e.id===$("anaFilter").value)?.title||"All Examinations"):($("anaFilter").selectedOptions[0]?.text||"All")+" "+($("anaMode").value==="student"?"Students":"Classes"),"Katralix Report")+".xlsx");}catch(e){notify(e.message,true);}}
 
 function fillSettings(){
  $("settingsName").value=school.name;
