@@ -210,6 +210,14 @@
         continue;
       }
 
+      if (current && line.startsWith("KAT_TABLE:")) {
+        try {
+          const t=JSON.parse(decodeURIComponent(line.slice(10)));
+          if(current.table_data) throw Error("Multiple tables require manual review");
+          current.table_data=t;
+        } catch(e) { warnings.push("Question "+current.sourceNumber+": "+e.message); current.question+="\n"+line; }
+        continue;
+      }
       const start = questionStart(line);
       const option = optionStart(line);
       const answer = answerLine(line);
@@ -375,6 +383,26 @@
     };
   }
 
+  function tableLine(rows) {
+    const n=Math.max(...rows.map(r=>r.length));
+    if(rows.length>20||n>8||rows.some(r=>r.some(v=>v.length>1000))) throw Error("Table exceeds existing editor limits (20 rows, 8 columns, 1000 characters per cell).");
+    return "KAT_TABLE:"+encodeURIComponent(JSON.stringify({rows:rows.map(r=>Array.from({length:n},(_,i)=>r[i]||"")),header:true,merges:[]}));
+  }
+  async function extractWord(file) {
+    const result=await window.mammoth.convertToHtml({arrayBuffer:await file.arrayBuffer()});
+    const doc=new DOMParser().parseFromString(result.value,"text/html");
+    const lines=[];
+    for(const el of doc.body.children){
+      if(el.tagName==="TABLE"){
+        const rows=Array.from(el.rows,r=>Array.from(r.cells,c=>Array.from(c.querySelectorAll("p"),p=>p.textContent).join("\n")||c.textContent));
+        if(Array.from(el.querySelectorAll("td,th")).some(c=>c.colSpan>1||c.rowSpan>1)) throw Error("Merged Word cells require manual table entry in this version.");
+        lines.push(tableLine(rows));
+      }else if(el.matches("ol,ul")){
+        Array.from(el.children).forEach((li,i)=>lines.push((Number(el.getAttribute("start")||1)+i)+". "+li.textContent));
+      }else lines.push(el.textContent);
+    }
+    return lines.join("\n");
+  }
   async function extractPDF(file, onProgress) {
     if (!file) {
       throw new Error("Select a PDF file.");
@@ -461,6 +489,7 @@
 
   window.AdvancedPDFParser = Object.freeze({
     normalize,
+    extractWord,
     parse,
     parseAnswerKey,
     validate,
