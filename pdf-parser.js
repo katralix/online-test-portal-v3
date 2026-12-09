@@ -395,10 +395,10 @@
     };
   }
 
-  function tableLine(rows) {
+  function tableLine(rows,merges=[]) {
     const n=Math.max(...rows.map(r=>r.length));
     if(rows.length>20||n>8||rows.some(r=>r.some(v=>v.length>1000))) throw Error("Table exceeds existing editor limits (20 rows, 8 columns, 1000 characters per cell).");
-    return "KAT_TABLE:"+encodeURIComponent(JSON.stringify({rows:rows.map(r=>Array.from({length:n},(_,i)=>r[i]||"")),header:true,merges:[]}));
+    return "KAT_TABLE:"+encodeURIComponent(JSON.stringify({rows:rows.map(r=>Array.from({length:n},(_,i)=>r[i]||"")),header:true,merges}));
   }
   async function extractWord(file) {
     if (!window.JSZip) return extractWordLegacy(file);
@@ -416,8 +416,32 @@
     const lines=[];
     function walk(el){
       if(el.namespaceURI===ns&&el.localName==="tbl"){
-        if(el.getElementsByTagNameNS(ns,"gridSpan").length||el.getElementsByTagNameNS(ns,"vMerge").length) throw Error("Merged Word cells require manual review.");
-        lines.push(tableLine(children(el,"tr").map(r=>children(r,"tc").map(c=>children(c,"p").map(txt).join("\n")))));
+        const rows=[],merges=[];let active=new Map();
+        if(el.getElementsByTagNameNS(ns,"tbl").length)throw Error("Nested Word tables require manual review.");
+        children(el,"tr").forEach((r,i)=>{
+          const row=[],next=new Map();let j=0;
+          const prop=(node,name)=>children(node,name)[0];
+          const val=node=>node?.getAttributeNS(ns,"val");
+          const before=Number(val(prop(prop(r,"trPr")||r,"gridBefore"))||0);
+          if(before)throw Error("Offset Word table rows require manual review.");
+          for(const c of children(r,"tc")){
+            const p=prop(c,"tcPr")||c,span=Number(val(prop(p,"gridSpan"))||1),vm=prop(p,"vMerge");
+            if(!Number.isInteger(span)||span<1||j+span>8)throw Error("Invalid Word table column span.");
+            const value=children(c,"p").map(txt).join("\n");
+            if(vm&&val(vm)!=="restart"){
+              const m=active.get(j);
+              if(!m||m[3]!==j+span-1||value.trim())throw Error("Inconsistent vertical Word merge; review manually.");
+              m[2]=i;next.set(j,m);
+              for(let k=0;k<span;k++)row.push("");
+            }else{
+              row.push(value);for(let k=1;k<span;k++)row.push("");
+              if(span>1||vm){const m=[i,j,i,j+span-1];merges.push(m);if(vm)next.set(j,m);}
+            }
+            j+=span;
+          }
+          rows.push(row);active=next;
+        });
+        lines.push(tableLine(rows,merges.filter(m=>m[0]!==m[2]||m[1]!==m[3])));
       }else if(el.namespaceURI===ns&&el.localName==="p") lines.push(txt(el));
       else Array.from(el.children).forEach(walk);
     }
@@ -430,9 +454,19 @@
     const lines=[];
     for(const el of doc.body.children){
       if(el.tagName==="TABLE"){
-        const rows=Array.from(el.rows,r=>Array.from(r.cells,c=>Array.from(c.querySelectorAll("p"),p=>p.textContent).join("\n")||c.textContent));
-        if(Array.from(el.querySelectorAll("td,th")).some(c=>c.colSpan>1||c.rowSpan>1)) throw Error("Merged Word cells require manual table entry in this version.");
-        lines.push(tableLine(rows));
+        const rows=Array.from(el.rows,()=>[]),merges=[];
+        Array.from(el.rows).forEach((r,i)=>{let j=0;for(const c of r.cells){
+          while(rows[i][j]!==undefined)j++;
+          const h=c.rowSpan,w=c.colSpan;
+          if(h<1||w<1||i+h>rows.length||j+w>8)throw Error("Invalid merged Word table.");
+          for(let y=i;y<i+h;y++)for(let x=j;x<j+w;x++){
+            if(rows[y][x]!==undefined)throw Error("Overlapping Word table cells.");
+            rows[y][x]="";
+          }
+          rows[i][j]=Array.from(c.querySelectorAll("p"),p=>p.textContent).join("\n")||c.textContent;
+          if(h>1||w>1)merges.push([i,j,i+h-1,j+w-1]);j+=w;
+        }});
+        lines.push(tableLine(rows.map(r=>Array.from(r,v=>v??"")),merges));
       }else if(el.matches("ol,ul")){
         Array.from(el.children).forEach((li,i)=>lines.push((Number(el.getAttribute("start")||1)+i)+". "+li.textContent));
       }else lines.push(el.textContent);
