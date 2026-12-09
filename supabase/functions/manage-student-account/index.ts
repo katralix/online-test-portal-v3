@@ -343,7 +343,7 @@ Deno.serve(async (req) => {
           app_metadata: {
             account_type: "student",
             login_type: "institutional",
-            must_change_password: true,
+            must_change_password: false,
           },
         });
 
@@ -401,7 +401,7 @@ Deno.serve(async (req) => {
       const {data:pending,error:pendingError}=await admin.from("student_password_reset_requests").select("requested_at").eq("student_record_id",student.id).is("resolved_at",null).maybeSingle();
       if(pendingError||!pending)return reply({error:"No pending request"},409);
       const password = generateStudentPassword();
-      const {error:resetError}=await admin.auth.admin.updateUserById(account.user_id,{password,app_metadata:{must_change_password:true}});
+      const {error:resetError}=await admin.auth.admin.updateUserById(account.user_id,{password,app_metadata:{must_change_password: false}});
       if(resetError)return reply({error:"Password reset failed"},400);
       const {error:resolveError}=await admin.from("student_password_reset_requests").update({resolved_at:new Date().toISOString(),resolved_by:authData.user.id}).eq("student_record_id",student.id).eq("requested_at",pending.requested_at).is("resolved_at",null);
       return reply({success:true,password,student_id:student.student_id,student_name:student.full_name,warning:resolveError?"Password changed but request status could not be saved.":null});
@@ -425,7 +425,7 @@ Deno.serve(async (req) => {
       const { error } =
         await admin.auth.admin.updateUserById(
           account.user_id,
-          { password, app_metadata:{must_change_password:true} }
+          { password, app_metadata:{must_change_password: false} }
         );
 
       if (error) {
