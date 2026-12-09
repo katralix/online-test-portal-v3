@@ -1092,6 +1092,13 @@ async function fetchAll(table,configure){
  return all;
 }
 
+function validateAdministratorPassword(password){
+ if(password.length<12||new TextEncoder().encode(password).length>72){
+  throw new Error("Use at least 12 characters and at most 72 UTF-8 bytes.");
+ }
+ return password;
+}
+
 async function invokeFunction(name,payload){
 
  const {data,error}=await db.functions.invoke(name,{
@@ -1436,7 +1443,7 @@ $("registerForm").addEventListener("submit",async event=>{
 
    admin_email:$("regAdminEmail").value.trim().toLowerCase(),
 
-   admin_password:$("regAdminPassword").value
+   admin_password:validateAdministratorPassword($("regAdminPassword").value)
 
   };
 
@@ -1679,7 +1686,7 @@ $("addAdminForm").addEventListener("submit",async event=>{
 
    email:$("addAdminEmail").value.trim().toLowerCase(),
 
-   password:$("addAdminPassword").value
+   password:validateAdministratorPassword($("addAdminPassword").value)
 
   });
 
@@ -1744,7 +1751,7 @@ $("resetForm").addEventListener("submit",async event=>{
 
    user_id:$("resetUserId").value,
 
-   password
+   password:validateAdministratorPassword(password)
 
   });
 
@@ -2206,9 +2213,7 @@ $("passwordForm").addEventListener("submit",async event=>{
    throw new Error("New passwords do not match.");
   }
 
-  if(password.length<12){
-   throw new Error("Use at least 12 characters.");
-  }
+  validateAdministratorPassword(password);
 
   const verify=await db.auth.signInWithPassword({
 
