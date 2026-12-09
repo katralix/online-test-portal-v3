@@ -1,10 +1,12 @@
 import { generateStudentPassword } from "../_shared/student-password.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
-const origin = "https://katralix.pages.dev";
+const allowedOrigins = new Set(["https://katralix.pages.dev", "https://feature-institution-types.katralix.pages.dev"]);
 Deno.serve(async req => {
- const headers = {"Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin","Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+ const origin = req.headers.get("Origin");
+ const originAllowed = origin !== null && allowedOrigins.has(origin);
+ const headers = {"Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin",...(originAllowed ? {"Access-Control-Allow-Origin": origin!} : {}),"Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
  const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
- if(req.headers.get("origin") && req.headers.get("origin")!==origin)return reply({error:"Origin not allowed"},403);
+ if(origin !== null && !originAllowed)return reply({error:"Origin not allowed"},403);
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST")return reply({error:"Method not allowed"},405);
  try {
