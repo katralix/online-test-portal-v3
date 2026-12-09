@@ -1010,7 +1010,23 @@ function archivedReport(id){const rows=attemptHistory.filter(h=>h.test_id===id);
 async function resetAttempt(id){const a=attempts.find(x=>x.id===id);if(!a)return; if(!confirm("Archive score "+a.score+" for "+a.student_name+" and allow a fresh attempt if the exam is open?"))return;try{const {error}=await db.rpc("reset_completed_attempt",{p_attempt:id});check(error);await refreshAll();if(workspaceExamId)renderExamWorkspace();notify("Attempt archived and reset.");}catch(e){notify(e.message,true);}}
 function renderWorkspaceReport(){const host=$("workspaceReportRows");if(!host)return;const q=$("workspaceResultSearch").value.trim().toLowerCase();const rows=workspaceReportData().filter(r=>[r[1],r[2]].some(v=>v.toLowerCase().includes(q)));host.innerHTML=(rows.length?'<div class="table-wrap"><table><thead><tr>'+[...workspaceReportHeaders,"Previous scores / Reset"].map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>{const a=attempts.find(x=>x.test_id===workspaceExamId&&String(x.student_id)===r[2]&&fmt(x.submitted_at)===r[7]);return '<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'<td>'+(a?attemptControls(a):"")+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="muted">No submitted results found.</p>')+archivedReport(workspaceExamId);}
 function katralixFilename(...parts){return parts.map(p=>String(p??"").replace(/[<>:"/\\|?*\x00-\x1f]/g," ").replace(/\s+/g," ").trim().replace(/[. ]+$/g,"")).filter(Boolean).join(" - ");}
-function exportWorkspaceReport(excel){try{const e=exams.find(x=>x.id===workspaceExamId),rows=workspaceReportData();if(!e||!rows.length)throw new Error("No submitted results to export.");const name=katralixFilename(e.title,"Katralix Report");if(excel){const sheet=XLSX.utils.aoa_to_sheet([[school.name],[e.title],["Completed submissions",rows.length],[],workspaceReportHeaders,...rows]);sheet["!cols"]=[8,28,18,12,12,12,15,28].map(wch=>({wch}));const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Results");XLSX.writeFile(book,name+".xlsx");}else{const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:"landscape"});doc.setFontSize(16);doc.text(school.name,14,16);doc.setFontSize(11);doc.text(e.title,14,24);doc.text("Completed submissions: "+rows.length,14,31);doc.autoTable({startY:37,head:[workspaceReportHeaders],body:rows,styles:{fontSize:9},headStyles:{fillColor:[20,38,61]}});doc.save(name+".pdf");}}catch(error){notify(error.message,true);}}
+function reportHasTamil(...values){return /[\u0B80-\u0BFF]/u.test(JSON.stringify(values));}
+async function printTamilReport(title,headers,rows,filename,summary=""){
+ const frame=document.createElement("iframe");
+ Object.assign(frame.style,{position:"fixed",width:"1px",height:"1px",border:"0",opacity:"0",pointerEvents:"none"});
+ document.body.append(frame);
+ try{
+ const doc=frame.contentDocument;
+ doc.open();doc.write('<!doctype html><html lang="ta"><head><meta charset="utf-8"><style>@font-face{font-family:KatralixTamil;src:url("https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/notosanstamil/NotoSansTamil%5Bwdth%2Cwght%5D.ttf") format("truetype");font-weight:100 900}@page{size:A4 landscape;margin:12mm}body{font:10pt KatralixTamil,"Nirmala UI",Latha,Arial,sans-serif;color:#172033}h1{font-size:17pt;margin:8px 0}h2{font-size:13pt;margin:6px 0}table{border-collapse:collapse;width:100%;table-layout:auto}th,td{border:1px solid #94a3b8;padding:6px;text-align:left;overflow-wrap:anywhere}th{background:#14263d;color:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}thead{display:table-header-group}tr{break-inside:avoid}</style></head><body></body></html>');doc.close();
+ doc.title=filename.replace(/\.pdf$/i,"");
+ const add=(tag,value,parent=doc.body)=>{const el=doc.createElement(tag);el.textContent=String(value??"");parent.append(el);return el;};
+ add("h2","Katralix | Examination Management System");add("h1",school.name);add("h2",title);if(summary)add("p",summary);
+ const table=add("table",""),head=add("thead","",table),hr=add("tr","",head);headers.forEach(v=>add("th",v,hr));const body=add("tbody","",table);rows.forEach(row=>{const tr=add("tr","",body);row.forEach(v=>add("td",v,tr));});
+ if(doc.fonts){await doc.fonts.load('10pt KatralixTamil','தமிழ்நாடு கல்வி');await doc.fonts.ready;}
+ const win=frame.contentWindow;win.addEventListener("afterprint",()=>frame.remove(),{once:true});win.focus();win.print();
+ }catch(error){frame.remove();throw error;}
+}
+async function exportWorkspaceReport(excel){try{const e=exams.find(x=>x.id===workspaceExamId),rows=workspaceReportData();if(!e||!rows.length)throw new Error("No submitted results to export.");const name=katralixFilename(e.title,"Katralix Report");if(excel){const sheet=XLSX.utils.aoa_to_sheet([[school.name],[e.title],["Completed submissions",rows.length],[],workspaceReportHeaders,...rows]);sheet["!cols"]=[8,28,18,12,12,12,15,28].map(wch=>({wch}));const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Results");XLSX.writeFile(book,name+".xlsx");}else{if(reportHasTamil(school.name,e.title,rows)){await printTamilReport(e.title,workspaceReportHeaders,rows,name+".pdf","Completed submissions: "+rows.length);return;}const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:"landscape"});doc.setFontSize(16);doc.text(school.name,14,16);doc.setFontSize(11);doc.text(e.title,14,24);doc.text("Completed submissions: "+rows.length,14,31);doc.autoTable({startY:37,head:[workspaceReportHeaders],body:rows,styles:{fontSize:9},headStyles:{fillColor:[20,38,61]}});doc.save(name+".pdf");}}catch(error){notify(error.message,true);}}
 async function toggleSheet(id){
  const e=exams.find(x=>x.id===id); if(!e)return;
  if(!confirm(e.release_answer_sheet?'Withdraw access to answer sheets?':(['public','legacy'].includes(e.access_type)?'Authorize answer sheets immediately after individual submission? Other candidates may still be taking the exam.':'Authorize answer sheets? Students can access them only after global closure and finalization.')))return;
@@ -1812,10 +1828,11 @@ function exportExcel(){
  }
 }
 
-function exportPDF(){
+async function exportPDF(){
  try{
   if(!resultData.length)throw new Error("No results to export.");
 
+  if(reportHasTamil(school.name,exportTitle(),exportRows())){await printTamilReport(exportTitle(),["Rank","Student Name","Student ID","Score","Correct","Wrong","Unanswered","Submitted"],exportRows(),katralixFilename(exportTitle(),"Katralix Report")+".pdf");return;}
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:"landscape"});
 
