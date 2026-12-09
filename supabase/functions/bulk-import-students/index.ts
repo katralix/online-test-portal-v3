@@ -43,7 +43,7 @@ Deno.serve(async req => {
  if(ie||!student){fail(ie?.code==="23505"?"Duplicate student ID":"Student record creation failed");continue;}
  const password = generateStudentPassword();
  const email="student."+student.id+"@students.invalid";
- const {data:created,error:ce}=await db.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{account_type:"student",login_type:"institutional",must_change_password:true}});
+ const {data:created,error:ce}=await db.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{account_type:"student",login_type:"institutional",must_change_password: false}});
  if(ce||!created.user){const cleanup=await db.from("students").delete().eq("id",student.id).eq("school_id",s.id);fail(cleanup.error?"Account creation failed; administrator cleanup required":"Account creation failed");continue;}
  const {error:le}=await db.from("student_accounts").insert({user_id:created.user.id,student_record_id:student.id,active:true});
  if(le){const a=await db.auth.admin.deleteUser(created.user.id);const b=await db.from("students").delete().eq("id",student.id).eq("school_id",s.id);fail(a.error||b.error?"Account linking failed; administrator cleanup required":"Account linking failed");continue;}
