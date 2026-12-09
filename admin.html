@@ -1922,6 +1922,24 @@ async function renderAnalytics(){
  if(mode==="student"&&selected){const h=["Examination","Submitted","Score","Score %","Correct","Wrong","Unanswered"];const detail=[...rows].sort((a,b)=>Date.parse(a.submitted_at)-Date.parse(b.submitted_at)).map(a=>[em.get(a.test_id).title,fmt(a.submitted_at),a.score,anaFmt(pct(a)),a.correct,a.wrong,a.unanswered]);html+='<h2>Performance history</h2>'+anaTable(h,detail)+anaBars([...rows].sort((a,b)=>Date.parse(a.submitted_at)-Date.parse(b.submitted_at)).map(a=>[em.get(a.test_id).title,pct(a)]));anaExport.push([],h,...detail);}
  if(mode==="test"&&selected){const h=["Score band","Attempts"], bands=[["Below 0%",0],["0–<25%",0],["25–<50%",0],["50–<75%",0],["75–100%",0],["Above 100%",0]];for(const v of ps)bands[v<0?0:v<25?1:v<50?2:v<75?3:v<=100?4:5][1]++;html+='<h2>Score distribution</h2>'+anaTable(h,bands);anaExport.push([],h,...bands);}
  if((mode==="class"||mode==="batch")&&selected){const h=["Rank","Recorded student ID","Name","Attempts","Average %"], grouped=new Map();for(const a of rows){const k=anaID(a);if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(a);}const sorted=[...grouped].map(([k,g])=>({k,g,p:anaAvg(g.map(pct))})).filter(x=>x.p!==null).sort((a,b)=>b.p-a.p);let rank=0,last=null;const detail=sorted.map((x,i)=>{if(x.p!==last)rank=i+1;last=x.p;return [rank,x.g[0].student_id,x.g[0].student_name,x.g.length,anaFmt(x.p)];});html+='<h2>'+ (mode==="batch"?"Batch":"Class") +' ranking by average percentage</h2><p class="muted">Different students may have attempted different examinations; this is not a common-paper rank.</p>'+anaTable(h,detail);anaExport.push([],h,...detail);}
+ if(mode==="batch"&&selected){
+  const byExam=new Map();
+  for(const attempt of rows){
+   if(!byExam.has(attempt.test_id))byExam.set(attempt.test_id,[]);
+   byExam.get(attempt.test_id).push(attempt);
+  }
+  const headings=["Examination","Students who submitted","Completed attempts","Average marks","Highest marks","Lowest marks"];
+  const results=[...byExam].map(([id, group])=>{
+   const scores=group.map(attempt=>Number(attempt.score)).filter(Number.isFinite);
+   return [em.get(id).title,new Set(group.map(anaID)).size,group.length,
+    anaFmt(anaAvg(scores)),anaFmt(scores.length?Math.max(...scores):null),
+    anaFmt(scores.length?Math.min(...scores):null)];
+  });
+  if(results.length){
+   html+="<h2>Examination results by batch</h2>"+anaTable(headings,results);
+   anaExport.push([],headings,...results);
+  }
+ }
  $("analyticsContent").innerHTML=html;
  if(mode!=="test"||!selected||!rows.length)return;
  $("anaQuestions").hidden=false;$("anaQuestions").textContent="Loading question analysis…";
