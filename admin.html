@@ -1886,19 +1886,41 @@ async function renderAnalytics(){
  const revision=++anaRevision, mode=$("anaMode").value, filter=$("anaFilter"), previous=mode===anaModePrevious?filter.value:"";anaModePrevious=mode;
  const em=new Map(exams.map(e=>[e.id,e])), all=attempts.filter(a=>em.has(a.test_id));
  const students=new Map();for(const a of all){if(!students.has(anaID(a)))students.set(anaID(a),a.student_name+" ("+a.student_id+")");}
- const choices=mode==="test"?exams.map(e=>[e.id,e.title]):mode==="student"?[...students]:[...new Set(exams.map(e=>e.school_standard||"Unspecified"))].sort().map(x=>[x,x]);
+ const batchByAttempt=new Map(), batchNames=new Map();
+ if(mode==="batch"){
+  try{
+   await loadBatches();
+   for(const batch of institutionBatches)batchNames.set(batch.id,batch.name);
+   for(let offset=0;;offset+=500){
+    const {data,error}=await db.rpc("institution_attempt_batches",{p_school:school.id})
+     .order("attempt_id").range(offset,offset+499);
+    check(error);
+    if(revision!==anaRevision)return;
+    for(const row of data)batchByAttempt.set(row.attempt_id,row.batch_id);
+    if(data.length<500)break;
+   }
+  }catch(error){
+   if(revision===anaRevision){
+    anaExport=[];anaQuestionExport=[];
+    $("anaStats").replaceChildren();$("anaQuestions").hidden=true;
+    $("analyticsContent").textContent=error.message;
+   }
+   return;
+  }
+ }
+ const choices=mode==="batch"?[...batchNames]:mode==="test"?exams.map(e=>[e.id,e.title]):mode==="student"?[...students]:[...new Set(exams.map(e=>e.school_standard||"Unspecified"))].sort().map(x=>[x,x]);
  filter.replaceChildren(new Option("All", ""),...choices.map(([v,l])=>new Option(l,v)));if(choices.some(([v])=>v===previous))filter.value=previous;
- const selected=filter.value, rows=all.filter(a=>!selected||(mode==="test"?a.test_id===selected:mode==="student"?anaID(a)===selected:(em.get(a.test_id).school_standard||"Unspecified")===selected));
+ const selected=filter.value, rows=all.filter(a=>mode==="batch"?batchByAttempt.has(a.id)&&(!selected||batchByAttempt.get(a.id)===selected):!selected||(mode==="test"?a.test_id===selected:mode==="student"?anaID(a)===selected:(em.get(a.test_id).school_standard||"Unspecified")===selected));
  const pct=a=>anaPct(a,em.get(a.test_id)), ps=rows.map(pct).filter(x=>x!==null&&Number.isFinite(x)), correct=rows.reduce((n,a)=>n+Number(a.correct),0), answered=rows.reduce((n,a)=>n+Number(a.correct)+Number(a.wrong),0);
  $("anaStats").innerHTML=[["Submitted attempts",rows.length],["Distinct student IDs",new Set(rows.map(anaID)).size],["Average score %",anaFmt(anaAvg(ps))],["Answer accuracy %",anaFmt(answered?100*correct/answered:null)]].map(([l,v])=>`<div class="stat">${esc(l)}<strong>${esc(v)}</strong></div>`).join('');
- const groups=new Map();for(const a of rows){const e=em.get(a.test_id),key=mode==="student"?anaID(a):mode==="class"?(e.school_standard||"Unspecified"):e.id;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(a);}
- const headers=[mode==="student"?"Student (recorded ID)":mode==="class"?"Exam class":"Examination","Attempts","Distinct IDs","Average %","Highest %","Lowest %","Accuracy %"];
- const bars=[], data=[];for(const [key,g] of groups){const label=mode==="student"?students.get(key):mode==="class"?key:em.get(key).title, values=g.map(pct).filter(x=>x!==null&&Number.isFinite(x)), avg=anaAvg(values), c=g.reduce((n,a)=>n+Number(a.correct),0), d=g.reduce((n,a)=>n+Number(a.correct)+Number(a.wrong),0);bars.push([label,avg]);data.push([label,g.length,new Set(g.map(anaID)).size,anaFmt(avg),anaFmt(values.length?Math.max(...values):null),anaFmt(values.length?Math.min(...values):null),anaFmt(d?100*c/d:null)]);}
+ const groups=new Map();for(const a of rows){const e=em.get(a.test_id),key=mode==="batch"?batchByAttempt.get(a.id):mode==="student"?anaID(a):mode==="class"?(e.school_standard||"Unspecified"):e.id;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(a);}
+ const headers=[mode==="batch"?"Current batch":mode==="student"?"Student (recorded ID)":mode==="class"?"Exam class":"Examination","Attempts","Distinct IDs","Average %","Highest %","Lowest %","Accuracy %"];
+ const bars=[], data=[];for(const [key,g] of groups){const label=mode==="batch"?batchNames.get(key):mode==="student"?students.get(key):mode==="class"?key:em.get(key).title, values=g.map(pct).filter(x=>x!==null&&Number.isFinite(x)), avg=anaAvg(values), c=g.reduce((n,a)=>n+Number(a.correct),0), d=g.reduce((n,a)=>n+Number(a.correct)+Number(a.wrong),0);bars.push([label,avg]);data.push([label,g.length,new Set(g.map(anaID)).size,anaFmt(avg),anaFmt(values.length?Math.max(...values):null),anaFmt(values.length?Math.min(...values):null),anaFmt(d?100*c/d:null)]);}
  anaExport=[headers,...data];anaQuestionExport=[];$("anaQuestions").hidden=true;$("anaQuestions").replaceChildren();
  let html=data.length?anaTable(headers,data)+anaBars(bars):'<p>No submitted attempts match this filter.</p>';
  if(mode==="student"&&selected){const h=["Examination","Submitted","Score","Score %","Correct","Wrong","Unanswered"];const detail=[...rows].sort((a,b)=>Date.parse(a.submitted_at)-Date.parse(b.submitted_at)).map(a=>[em.get(a.test_id).title,fmt(a.submitted_at),a.score,anaFmt(pct(a)),a.correct,a.wrong,a.unanswered]);html+='<h2>Performance history</h2>'+anaTable(h,detail)+anaBars([...rows].sort((a,b)=>Date.parse(a.submitted_at)-Date.parse(b.submitted_at)).map(a=>[em.get(a.test_id).title,pct(a)]));anaExport.push([],h,...detail);}
  if(mode==="test"&&selected){const h=["Score band","Attempts"], bands=[["Below 0%",0],["0–<25%",0],["25–<50%",0],["50–<75%",0],["75–100%",0],["Above 100%",0]];for(const v of ps)bands[v<0?0:v<25?1:v<50?2:v<75?3:v<=100?4:5][1]++;html+='<h2>Score distribution</h2>'+anaTable(h,bands);anaExport.push([],h,...bands);}
- if(mode==="class"&&selected){const h=["Rank","Recorded student ID","Name","Attempts","Average %"], grouped=new Map();for(const a of rows){const k=anaID(a);if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(a);}const sorted=[...grouped].map(([k,g])=>({k,g,p:anaAvg(g.map(pct))})).filter(x=>x.p!==null).sort((a,b)=>b.p-a.p);let rank=0,last=null;const detail=sorted.map((x,i)=>{if(x.p!==last)rank=i+1;last=x.p;return [rank,x.g[0].student_id,x.g[0].student_name,x.g.length,anaFmt(x.p)];});html+='<h2>Class ranking by average percentage</h2><p class="muted">Different students may have attempted different examinations; this is not a common-paper rank.</p>'+anaTable(h,detail);anaExport.push([],h,...detail);}
+ if((mode==="class"||mode==="batch")&&selected){const h=["Rank","Recorded student ID","Name","Attempts","Average %"], grouped=new Map();for(const a of rows){const k=anaID(a);if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(a);}const sorted=[...grouped].map(([k,g])=>({k,g,p:anaAvg(g.map(pct))})).filter(x=>x.p!==null).sort((a,b)=>b.p-a.p);let rank=0,last=null;const detail=sorted.map((x,i)=>{if(x.p!==last)rank=i+1;last=x.p;return [rank,x.g[0].student_id,x.g[0].student_name,x.g.length,anaFmt(x.p)];});html+='<h2>'+ (mode==="batch"?"Batch":"Class") +' ranking by average percentage</h2><p class="muted">Different students may have attempted different examinations; this is not a common-paper rank.</p>'+anaTable(h,detail);anaExport.push([],h,...detail);}
  $("analyticsContent").innerHTML=html;
  if(mode!=="test"||!selected||!rows.length)return;
  $("anaQuestions").hidden=false;$("anaQuestions").textContent="Loading question analysis…";
@@ -1909,7 +1931,7 @@ async function exportAnalyticsPDF(){
   if(anaExport.length<2)throw Error("No analytics to export.");
   if(!$("anaQuestions").hidden&&$("anaQuestions").textContent.startsWith("Loading question analysis"))throw Error("Wait for question analysis to finish.");
   const mode=$("anaMode").value,filter=$("anaFilter").selectedOptions[0]?.text||"All";
-  const title=({test:"Test-wise",student:"Student-wise",class:"Class-wise"}[mode]||"Examination")+" Analytics — "+filter;
+  const title=({test:"Test-wise",student:"Student-wise",class:"Class-wise",batch:"Batch-wise"}[mode]||"Examination")+" Analytics — "+filter;
   const frame=document.createElement("iframe");
   Object.assign(frame.style,{position:"fixed",width:"1px",height:"1px",border:"0",opacity:"0",pointerEvents:"none"});
   document.body.append(frame);
@@ -2050,7 +2072,7 @@ function renderExamBatchPicker(){if(!usesBatches())return;const host=$("examBatc
 function usesBatches(){return ["coaching","others"].includes(school?.institution_type);}
 async function loadBatches(){if(!usesBatches())return;institutionBatches=await fetchAll("institution_batches",q=>q.eq("school_id",school.id).order("name").order("id"));const sel=$("directoryBatch"),prev=sel.value;sel.replaceChildren(new Option("Select batch",""),...institutionBatches.map(b=>new Option(b.name,b.id)));sel.value=institutionBatches.some(b=>b.id===prev)?prev:"";renderExamBatchPicker();}
 async function manageBatch(action){try{const id=selectedClass,b=institutionBatches.find(x=>x.id===id);if(action!=="create"&&!b)throw Error("Select a batch first.");if(action==="delete"){if(!confirm("Delete unused batch "+b.name+"?"))return;check((await db.from("institution_batches").delete().eq("school_id",school.id).eq("id",id)).error);selectedClass="";}else{const name=prompt(action==="create"?"New batch name":"Rename batch",b?.name||"")?.trim();if(!name)return;if(name.length>100)throw Error("Batch name is too long.");const result=action==="create"?await db.from("institution_batches").insert({school_id:school.id,name}):await db.from("institution_batches").update({name}).eq("school_id",school.id).eq("id",id);check(result.error);}await loadDirectory();}catch(e){notify(e.message,true);}}
-function configureInstitution(){if(!usesBatches())return;$("examBatchWrap").hidden=false;syncExamForm();$("studentTabDirectory").textContent="Students / Batch Workspace";$("classWorkspace").previousElementSibling.textContent="Batch Workspace";$("batchActions").hidden=false;$("directoryBatchWrap").hidden=false;$("directoryBatch").required=true;for(const id of ["directoryClass","directorySection"]){$(id).hidden=true;$(id).previousElementSibling.hidden=true;}$("directorySectionFilter").closest(".field").hidden=true;$("directorySearch").placeholder="Search name, ID or batch";}
+function configureInstitution(){if(!usesBatches())return;$("examBatchWrap").hidden=false;syncExamForm();const analysis=$("anaMode").querySelector('option[value="class"]');analysis.value="batch";analysis.textContent="Batch-wise";$("studentTabDirectory").textContent="Students / Batch Workspace";$("classWorkspace").previousElementSibling.textContent="Batch Workspace";$("batchActions").hidden=false;$("directoryBatchWrap").hidden=false;$("directoryBatch").required=true;for(const id of ["directoryClass","directorySection"]){$(id).hidden=true;$(id).previousElementSibling.hidden=true;}$("directorySectionFilter").closest(".field").hidden=true;$("directorySearch").placeholder="Search name, ID or batch";}
 function classKey(value){const s=String(value||"").trim();const m=s.match(/^(?:class\s*|standard\s*|grade\s*)?(\d{1,2})(?:st|nd|rd|th)?(?:\s*(?:standard|std|class|grade))?$/i);return m?String(Number(m[1])):s;}
 function studentTab(name){performanceRevision++;$("studentPerformance").hidden=true;for(const key of ["Directory","Registration","Reset"]){$("studentPane"+key).hidden=key!==name;$("studentTab"+key).setAttribute("aria-pressed",String(key===name));}if(name==="Reset")loadResetRequests();}
 function selectClass(value){selectedClass=value;$("directorySectionFilter").value="";$("directorySearch").value="";renderDirectory();$("studentDirectoryPanel").scrollIntoView({behavior:"smooth",block:"start"});}
