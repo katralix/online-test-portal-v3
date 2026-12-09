@@ -1,3 +1,4 @@
+import { generateStudentPassword } from "../_shared/student-password.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 const origin = "https://katralix.pages.dev";
 Deno.serve(async req => {
@@ -38,7 +39,7 @@ Deno.serve(async req => {
  const normalized=id.toLowerCase();if(seen.has(normalized)){fail("Duplicate in batch");continue;}seen.add(normalized);
  const {data:student,error:ie}=await db.from("students").insert({school_id:s.id,student_id:id,full_name:name,school_standard:standard||null,section:section||null,roll_number:roll||null,...(batchMode?{batch_id:batchId}:{})}).select("id").single();
  if(ie||!student){fail(ie?.code==="23505"?"Duplicate student ID":"Student record creation failed");continue;}
- const password="Aa1!"+Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,"0")).join("");
+ const password = generateStudentPassword();
  const email="student."+student.id+"@students.invalid";
  const {data:created,error:ce}=await db.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{account_type:"student",login_type:"institutional",must_change_password:true}});
  if(ce||!created.user){const cleanup=await db.from("students").delete().eq("id",student.id).eq("school_id",s.id);fail(cleanup.error?"Account creation failed; administrator cleanup required":"Account creation failed");continue;}
