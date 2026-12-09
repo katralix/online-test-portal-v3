@@ -47,7 +47,7 @@ function studentEmail(recordId: string) {
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("Origin");
-  const allowedOrigin = "https://katralix.pages.dev";
+  const allowedOrigins = new Set(["https://katralix.pages.dev", "https://feature-institution-types.katralix.pages.dev"]);
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -56,15 +56,15 @@ Deno.serve(async (req) => {
     "Vary": "Origin",
     "X-Content-Type-Options": "nosniff",
   };
-  if (origin === allowedOrigin) headers["Access-Control-Allow-Origin"] = origin;
+  if (origin !== null && allowedOrigins.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
   function reply(data: unknown, status = 200) {
     return new Response(JSON.stringify(data), { status, headers });
   }
-  if (origin !== null && origin !== allowedOrigin) {
+  if (origin !== null && !allowedOrigins.has(origin)) {
     return reply({ error: "Origin not allowed" }, 403);
   }
   if (req.method === "OPTIONS") {
-    if (origin !== allowedOrigin) return reply({ error: "Origin not allowed" }, 403);
+    if (origin === null || !allowedOrigins.has(origin)) return reply({ error: "Origin not allowed" }, 403);
     return new Response(null, { status: 204, headers });
   }
 
