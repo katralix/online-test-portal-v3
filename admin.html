@@ -785,6 +785,7 @@ async function init(){
 
   updateHeader();
   configureInstitution();
+  if(usesBatches())await loadBatches();
   await refreshAll();
 
   $("loading").hidden=true;
