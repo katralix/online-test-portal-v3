@@ -303,6 +303,21 @@ th{background:#f8fafc;white-space:nowrap}
  body{background:white}
  .card{box-shadow:none}
 }
+
+#resourceCapsules{display:grid;grid-template-columns:repeat(auto-fit,minmax(106px,1fr));gap:8px;margin:0 0 20px}
+#resourceCapsules button{display:grid;justify-items:center;gap:5px;padding:9px 4px;border:1px solid #d8e4ef;background:#fff;border-radius:13px;cursor:pointer;color:#14263d;font:inherit;font-size:.8rem}
+#resourceCapsules button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.resource-glass{width:39px;height:63px;position:relative;overflow:hidden;isolation:isolate;border:1px solid #9cb4c9;border-radius:999px;background:linear-gradient(90deg,#e6eff8,#fafcff 50%,#e1ebf6);box-shadow:inset 0 2px 5px #14263d25}
+.resource-glass::after{content:"";position:absolute;inset:5px 6px 7px;border-radius:inherit;background:linear-gradient(103deg,#fff9,transparent 32%,transparent 74%,#fff7);pointer-events:none}
+.resource-water{position:absolute;inset:auto 0 0;height:0;background:linear-gradient(100deg,var(--deep),var(--water));animation:resource-fill 1.25s cubic-bezier(.2,.7,.25,1) forwards}
+.resource-water[hidden]{display:none}
+.resource-water::before,.resource-water::after{content:"";position:absolute;left:-50%;width:200%;height:11px;top:-5px;border-radius:45%;background:var(--water);animation:resource-wave 2.7s ease-in-out infinite alternate}
+.resource-water::after{opacity:.64;animation:resource-wave 1.8s ease-in-out infinite alternate-reverse;top:-4px;background:var(--deep)}
+@keyframes resource-fill{to{height:var(--level)}}
+@keyframes resource-wave{from{transform:translateX(-9%) rotate(-7deg) scaleY(.83)}to{transform:translateX(10%) rotate(7deg) scaleY(1.12)}}
+#resourceDetails{max-width:min(420px,90vw);border:1px solid #cedce9;border-radius:16px;padding:22px;color:#14263d}
+#resourceDetails::backdrop{background:#14263d80}
+@media(prefers-reduced-motion:reduce){.resource-water{animation:none;height:var(--level)}.resource-water::before,.resource-water::after{animation:none}}
 </style>
 <link rel="icon" type="image/svg+xml" href="katralix.svg"></head>
 
@@ -360,6 +375,15 @@ th{background:#f8fafc;white-space:nowrap}
 <section id="dashboard" class="page" hidden>
 
  <h1>System Overview</h1>
+ <h2>Supabase resources</h2>
+ <div id="resourceCapsules" aria-label="Supabase resource usage"></div>
+ <dialog id="resourceDetails" aria-labelledby="resourceName">
+  <h2 id="resourceName"></h2>
+  <p id="resourceDescription"></p>
+  <p id="resourceValue"></p>
+  <p id="resourceMeasured"></p>
+  <form method="dialog"><button class="btn" autofocus>Close</button></form>
+ </dialog>
 
  <div class="grid">
   <div class="stat">
@@ -1149,6 +1173,8 @@ async function logout(){
 }
 
 async function refreshAll(initial=false){
+
+ void refreshResources();
 
  try{
 
@@ -2215,6 +2241,64 @@ $("passwordForm").addEventListener("submit",async event=>{
  }
 
 });
+
+const resourceMetrics=[
+ ["File storage","storage_bytes",1e9,"Stored object bytes in this project"],
+ ["Database","database_bytes",500e6,"PostgreSQL database size for this project"],
+ ["Uncached egress",null,5e9,"Organization-wide uncached bandwidth this billing period"],
+ ["Monthly active users",null,50000,"Organization-wide Supabase Auth monthly active users"],
+ ["Edge Functions",null,500000,"Organization-wide invocations this billing period"]
+];
+const resourceNumber=new Intl.NumberFormat("en-IN",{maximumSignificantDigits:3});
+let resourceRequest=0;
+
+function renderResources(data,loading=false){
+ const container=$("resourceCapsules");
+ container.setAttribute("aria-busy",String(loading));
+ container.replaceChildren(...resourceMetrics.map(([name,key,limit,description])=>{
+  const used=key ? data?.[key] : null;
+  const available=Number.isFinite(used)&&used>=0;
+  const percent=available ? 100*used/limit : null;
+  const status=loading ? "Loading…" : available ? resourceNumber.format(percent)+"%" : "Unavailable";
+  const button=document.createElement("button");
+  button.type="button";
+  button.innerHTML='<span aria-hidden="true" class="resource-glass"><span class="resource-water" hidden></span></span><span></span><strong></strong>';
+  button.children[1].textContent=name;
+  button.children[2].textContent=status;
+  const liquid=button.querySelector(".resource-water");
+  if(available&&used>0){
+   liquid.hidden=false;
+   liquid.style.setProperty("--level",Math.min(percent,100)+"%");
+   const [water,deep]=percent>=90 ? ["#fb7185","#be123c"] :
+    percent>=75 ? ["#fbbf24","#b45309"] : ["#38bdf8","#0369a1"];
+   liquid.style.setProperty("--water",water);
+   liquid.style.setProperty("--deep",deep);
+  }
+  button.addEventListener("click",()=>{
+   $("resourceName").textContent=name;
+   $("resourceDescription").textContent=description;
+   const unit=limit>=500e6 ? " bytes" : "";
+   $("resourceValue").textContent=available
+    ? used.toLocaleString("en-IN")+unit+" of "+limit.toLocaleString("en-IN")+unit+
+      " (Free plan reference) · "+status+" · "+(percent>=90 ? "Critical" : percent>=75 ? "Warning" : "Normal")
+    : status;
+   $("resourceMeasured").textContent=available ? "Measured "+fmt(data.measured_at) : "";
+   $("resourceDetails").showModal();
+  });
+  return button;
+ }));
+}
+
+async function refreshResources(){
+ const request=++resourceRequest;
+ renderResources(null,true);
+ try{
+  const {data,error}=await db.rpc("super_admin_resource_usage");
+  if(request===resourceRequest)renderResources(error ? null : data);
+ }catch{
+  if(request===resourceRequest)renderResources(null);
+ }
+}
 
 init();
 </script>
