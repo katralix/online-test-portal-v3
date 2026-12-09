@@ -343,6 +343,9 @@ th{background:#f8fafc;white-space:nowrap}
  <button class="nav" data-page="schools"
  onclick="navigate('schools')">Manage Institutions</button>
 
+ <button class="nav" data-page="recycle"
+ onclick="navigate('recycle')">Recycle Bin</button>
+
  <button class="nav" data-page="register"
  onclick="navigate('register')">Register Institution</button>
 
@@ -486,8 +489,39 @@ th{background:#f8fafc;white-space:nowrap}
  </div>
 
  <div id="schoolList"></div>
-
 </section>
+
+<section id="recycle" class="page" hidden>
+ <h1>Recycle Bin</h1>
+ <p class="muted">Institutions are retained for 30 days. You can restore them before their retention period expires.</p>
+ <p id="recycleBinStatus" role="status"></p>
+ <div id="recycleBinRows"></div>
+ <div class="card" id="institutionCleanup" hidden>
+  <h2>Pending deletion cleanup</h2>
+  <div id="institutionCleanupRows" class="actions"></div>
+ </div>
+</section>
+
+ <dialog id="deleteInstitutionDialog" aria-labelledby="deleteInstitutionTitle"
+  style="width:min(500px,92vw);max-height:85vh;overflow:auto;border:1px solid #dce3ec;border-radius:12px;padding:20px">
+  <h2 id="deleteInstitutionTitle">Delete institution</h2>
+  <p id="deleteInstitutionTarget"></p>
+  <dl id="deleteInstitutionCounts"></dl>
+  <p id="deleteInstitutionStatus" role="status"></p>
+  <form id="deleteInstitutionForm" hidden>
+   <div id="deleteInstitutionCodeField">
+    <label for="deleteInstitutionCode">Type the exact institution code</label>
+    <input id="deleteInstitutionCode" autocomplete="off" spellcheck="false">
+   </div>
+   <label for="deleteInstitutionPassword">Your current Super Admin password</label>
+   <input id="deleteInstitutionPassword" type="password" autocomplete="current-password" maxlength="256" required>
+   <div id="deleteInstitutionCaptcha"></div>
+   <div class="actions">
+    <button class="btn danger" type="submit" id="deleteInstitutionSubmit">Permanently delete</button>
+   </div>
+  </form>
+  <div class="actions"><button type="button" class="btn secondary" id="closeDeleteInstitution">Close</button></div>
+ </dialog>
 
 <!-- REGISTER SCHOOL -->
 
@@ -984,6 +1018,8 @@ const db = window.supabase.createClient(
 let currentUser=null;
 let profile=null;
 let schools=[];
+let recycledInstitutions=[];
+let recycleAvailable=false;
 let profiles=[];
 let exams=[];
 let attempts=[];
@@ -1064,6 +1100,7 @@ function navigate(page){
  });
 
  if(page==="schools")renderSchools();
+ if(page==="recycle"){renderRecycleBin();void refreshInstitutionCleanup();}
  if(page==="admins")loadAdmins();
  if(page==="exams")renderExams();
  if(page==="results")renderResults();
@@ -1214,19 +1251,27 @@ async function refreshAll(initial=false){
 
    fetchAll("attempts",q=>
     q.order("submitted_at",{ascending:false}).order("id")
-   )
+   ),
+
+   db.rpc("list_recycled_institutions")
 
   ]);
 
-  schools=loaded[0];
-  profiles=loaded[1];
-  exams=loaded[2];
-  attempts=loaded[3].filter(a=>a.submitted_at);
+  const recycleResponse=loaded[4];
+  if(recycleResponse.error&&recycleResponse.error.code!=="PGRST202")check(recycleResponse.error);
+  recycleAvailable=!recycleResponse.error;
+  recycledInstitutions=recycleResponse.data||[];
+  const excluded=new Set(recycledInstitutions.map(institution=>institution.id));
+  schools=loaded[0].filter(s=>!excluded.has(s.id));
+  profiles=loaded[1].filter(p=>!excluded.has(p.school_id));
+  exams=loaded[2].filter(e=>!excluded.has(e.school_id));
+  attempts=loaded[3].filter(a=>a.submitted_at&&!excluded.has(a.school_id));
 
   fillSelectors();
 
   renderDashboard();
   renderSchools();
+  renderRecycleBin();
   renderExams();
   renderResults();
   renderAnalytics();
@@ -1409,6 +1454,13 @@ function renderSchools(){
       ${s.active?"Deactivate":"Activate"}
      </button>
 
+     <button class="btn danger" type="button" onclick="moveToRecycleBin('${s.id}')" ${recycleAvailable?"":"disabled"}
+      style="padding:5px 9px;display:inline-flex;align-items:center;gap:5px">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+       <path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/>
+      </svg>Delete
+     </button>
+
     </div>
 
    </div>
@@ -1544,6 +1596,161 @@ $("editSchoolForm").addEventListener("submit",async event=>{
 
  }
 
+});
+
+let recycleActionBusy=false;
+function renderRecycleBin(){
+ const host=$("recycleBinRows");
+ $("recycleBinStatus").textContent=!recycleAvailable?"The Recycle Bin service is unavailable.":recycledInstitutions.length?"":"The Recycle Bin is empty.";
+ const types={school:"School",coaching:"Coaching Institute",others:"Others"};
+ host.innerHTML=recycledInstitutions.map(item=>{
+  const days=Math.max(0,Math.ceil((Date.parse(item.expires_at)-Date.now())/86400000));
+  const remaining=days===0?"Expired":days===1?"1 day remaining":days+" days remaining";
+  return `<div class="card">
+    <h3>${esc(item.name)}</h3>
+    <p class="muted">Institution Code: ${esc(item.code)} · ${esc(types[item.type]||item.type)}</p>
+    <p>Moved to Recycle Bin: ${esc(fmt(item.recycled_at))} · ${esc(remaining)}</p>
+    <div class="actions">
+     <button type="button" class="btn secondary" onclick="restoreFromRecycleBin('${esc(item.id)}')" ${days===0?"disabled":""}>Restore</button>
+     <button type="button" class="btn danger" onclick="openInstitutionDeletion('${esc(item.id)}')">Delete Permanently</button>
+    </div>
+   </div>`;
+ }).join("");
+}
+async function changeRecycleState(action,id,message){
+ if(recycleActionBusy)return;
+ recycleActionBusy=true;
+ try{
+  await invokeFunction("delete-institution",{action,id});
+  await refreshAll();
+  notify(message);
+ }catch(error){notify(error.message,true);}
+ finally{recycleActionBusy=false;}
+}
+async function moveToRecycleBin(id){
+ const institution=schools.find(s=>s.id===id);
+ if(!institution||recycleActionBusy)return;
+ if(!confirm("Move "+institution.name+" to the Recycle Bin? Access is blocked immediately. Its data can be restored for 30 days."))return;
+ await changeRecycleState("recycle",id,"Institution moved to the Recycle Bin.");
+}
+async function restoreFromRecycleBin(id){
+ const institution=recycledInstitutions.find(s=>s.id===id);
+ if(!institution||recycleActionBusy)return;
+ if(!confirm("Restore "+institution.name+" to its previous activation status?"))return;
+ await changeRecycleState("restore",id,"Institution restored.");
+}
+
+const institutionImpactLabels={
+ administrators:"Administrators",students:"Students",examinations:"Examinations",attempts:"Attempts",
+ results:"Submitted results",archived_results:"Archived results",files:"Stored files to remove",
+ shared_files_preserved:"Shared files to keep"
+};
+let deletionDialogState=null, deletionWidget=null, deletionBusy=false;
+const deletionDialog=$("deleteInstitutionDialog");
+const deletionForm=$("deleteInstitutionForm");
+function resetInstitutionDeletionInput(){
+ deletionForm.reset();
+ if(deletionWidget!==null){window.turnstile.remove(deletionWidget);deletionWidget=null;}
+}
+deletionDialog.addEventListener("cancel",event=>{if(deletionBusy)event.preventDefault();});
+deletionDialog.addEventListener("close",()=>{
+ deletionDialogState=null;
+ resetInstitutionDeletionInput();
+});
+$("closeDeleteInstitution").onclick=()=>{if(!deletionBusy)deletionDialog.close();};
+
+async function refreshInstitutionCleanup(){
+ try{
+  const result=await invokeFunction("delete-institution",{action:"pending"});
+  const target=$("institutionCleanupRows");
+  target.replaceChildren();
+  for(const job of result.jobs){
+   const button=document.createElement("button");
+   button.className="btn secondary";button.type="button";
+   button.textContent="Resume cleanup · "+job.code;
+   button.onclick=()=>openInstitutionDeletion(job.id,job.code);
+   target.append(button);
+  }
+  $("institutionCleanup").hidden=!target.childElementCount;
+ }catch{
+  // The Management page still works while the deletion service is unavailable.
+ }
+}
+
+async function openInstitutionDeletion(id,retryCode){
+ if(deletionDialog.open)return;
+ const state={id,retry:typeof retryCode==="string",counts:null,code:retryCode};
+ deletionDialogState=state;
+ resetInstitutionDeletionInput();
+ deletionForm.hidden=true;
+ $("deleteInstitutionTitle").textContent=state.retry?"Resume deletion cleanup":"Delete institution";
+ $("deleteInstitutionTarget").textContent=state.retry?retryCode:"";
+ $("deleteInstitutionCounts").replaceChildren();
+ $("deleteInstitutionStatus").textContent=state.retry?"Reconfirm your identity to resume cleanup.":"Loading affected records…";
+ $("deleteInstitutionCodeField").hidden=state.retry;
+ $("deleteInstitutionCode").required=!state.retry;
+ $("deleteInstitutionSubmit").textContent=state.retry?"Resume cleanup":"Permanently delete";
+ deletionDialog.showModal();
+ try{
+  if(!state.retry){
+   const preview=await invokeFunction("delete-institution",{action:"preview",id});
+   if(deletionDialogState!==state)return;
+   state.code=preview.code;state.counts=preview.counts;
+   $("deleteInstitutionTarget").textContent=preview.name+" · "+preview.code;
+   for(const [key,label] of Object.entries(institutionImpactLabels)){
+    const term=document.createElement("dt"),count=document.createElement("dd");
+    term.textContent=label;count.textContent=String(preview.counts[key]);
+    $("deleteInstitutionCounts").append(term,count);
+   }
+   if(preview.blocked){
+    $("deleteInstitutionStatus").textContent="Deletion is blocked while published examinations or student sessions are active.";
+    return;
+   }
+   $("deleteInstitutionStatus").textContent="This permanently removes the institution and its listed records. This action cannot be undone.";
+  }
+  if(!window.turnstile||!window.APP_CONFIG.CAPTCHA_SITE_KEY)throw new Error("Security check unavailable. Reload and try again.");
+  deletionForm.hidden=false;
+  deletionWidget=window.turnstile.render("#deleteInstitutionCaptcha",{sitekey:window.APP_CONFIG.CAPTCHA_SITE_KEY});
+ }catch(error){
+  if(deletionDialogState===state)$("deleteInstitutionStatus").textContent=error.message;
+ }
+}
+
+deletionForm.addEventListener("submit",async event=>{
+ event.preventDefault();
+ const state=deletionDialogState;
+ if(!state||deletionBusy)return;
+ const code=$("deleteInstitutionCode").value;
+ if(!state.retry&&code!==state.code){
+  $("deleteInstitutionStatus").textContent="Enter the exact institution code shown above.";
+  return;
+ }
+ const captchaToken=deletionWidget===null?"":window.turnstile.getResponse(deletionWidget);
+ if(!captchaToken){
+  $("deleteInstitutionStatus").textContent="Complete the security check.";
+  return;
+ }
+ deletionBusy=true;
+ $("deleteInstitutionSubmit").disabled=$("closeDeleteInstitution").disabled=true;
+ $("deleteInstitutionStatus").textContent=state.retry?"Resuming cleanup…":"Permanently deleting the institution…";
+ try{
+  const result=await invokeFunction("delete-institution",{
+   action:state.retry?"retry":"delete",id:state.id,code,counts:state.counts,
+   password:$("deleteInstitutionPassword").value,captchaToken
+  });
+  deletionDialog.close();
+  try{await refreshAll();}finally{await refreshInstitutionCleanup();}
+  notify(result.complete?"Institution deletion complete.":"Institution deleted. Storage or account cleanup is pending.");
+ }catch(error){
+  if(deletionDialog.open)$("deleteInstitutionStatus").textContent=error.message;
+  else notify(error.message,true);
+  void refreshInstitutionCleanup();
+ }finally{
+  $("deleteInstitutionPassword").value="";
+  if(deletionWidget!==null)window.turnstile.reset(deletionWidget);
+  deletionBusy=false;
+  $("deleteInstitutionSubmit").disabled=$("closeDeleteInstitution").disabled=false;
+ }
 });
 
 async function toggleSchool(id){
