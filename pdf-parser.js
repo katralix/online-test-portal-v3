@@ -473,6 +473,56 @@
     }
     return lines.join("\n");
   }
+  // Conservative detection of fully ruled rectangular PDF grids.
+  async function pdfGridLines(page,items) {
+    const O=window.pdfjsLib.OPS,ops=await page.getOperatorList();
+    const H=[],V=[],stack=[];let m=[1,0,0,1,0,0];
+    const point=(x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
+    function edge(a,b){
+      if(Math.abs(a[1]-b[1])<0.8&&Math.abs(a[0]-b[0])>8)H.push([a[1],Math.min(a[0],b[0]),Math.max(a[0],b[0])]);
+      if(Math.abs(a[0]-b[0])<0.8&&Math.abs(a[1]-b[1])>8)V.push([a[0],Math.min(a[1],b[1]),Math.max(a[1],b[1])]);
+    }
+    for(let i=0;i<ops.fnArray.length;i++){
+      const f=ops.fnArray[i],a=ops.argsArray[i];
+      if(f===O.save)stack.push(m.slice());
+      else if(f===O.restore)m=stack.pop()||[1,0,0,1,0,0];
+      else if(f===O.transform){const [x,y,z,w,u,v]=a;const [A,B,C,D,E,F]=m;m=[A*x+C*y,B*x+D*y,A*z+C*w,B*z+D*w,A*u+C*v+E,B*u+D*v+F];}
+      else if(f===O.constructPath){
+        let k=0,p=null,start=null;
+        for(const cmd of a[0]){
+          const d=a[1];
+          if(cmd===O.moveTo){p=point(d[k++],d[k++]);start=p;}
+          else if(cmd===O.lineTo){const q=point(d[k++],d[k++]);if(p)edge(p,q);p=q;}
+          else if(cmd===O.rectangle){const x=d[k++],y=d[k++],w=d[k++],h=d[k++];const q=[point(x,y),point(x+w,y),point(x+w,y+h),point(x,y+h)];if(Math.min(Math.abs(w),Math.abs(h))<2){if(Math.abs(w)>Math.abs(h))edge(q[0],q[1]);else edge(q[0],q[3]);}else q.forEach((v,j)=>edge(v,q[(j+1)%4]));}
+          else if(cmd===O.closePath){if(p&&start)edge(p,start);p=start;}
+          else if(cmd===O.curveTo){k+=6;p=null;}
+          else if(cmd===O.curveTo2||cmd===O.curveTo3){k+=4;p=null;}
+          else break;
+        }
+      }
+    }
+    const unique=a=>a.sort((x,y)=>x-y).filter((x,i,b)=>!i||x-b[i-1]>1.5);
+    const covers=(lines,c,a,b)=>{
+      let end=a;for(const l of lines.filter(l=>Math.abs(l[0]-c)<1.5).sort((x,y)=>x[1]-y[1])){if(l[1]<=end+2&&l[2]>end)end=l[2];}return end>=b-2;
+    };
+    const grids=[];
+    for(const h of H){
+      const [top,left,right]=h;
+      const xs=unique(V.filter(v=>v[0]>=left-1.5&&v[0]<=right+1.5&&v[1]<top-8&&v[2]>=top-2).map(v=>v[0]));
+      if(xs.length<3||xs.length>9||Math.abs(xs[0]-left)>2||Math.abs(xs.at(-1)-right)>2)continue;
+      const ys=unique(H.filter(l=>l[0]<=top+1&&covers(H,l[0],left,right)).map(l=>l[0])).reverse();
+      let bottom=top;const bounds=[top];
+      for(const y of ys){if(y>=top-2)continue;if(!xs.every(x=>covers(V,x,y,top)))break;bounds.push(y);bottom=y;}
+      if(bounds.length<3||bounds.length>21)continue;
+      if(grids.some(g=>left<g.right-2&&right>g.left+2&&bottom<g.top-2&&top>g.bottom+2))continue;
+      const inside=items.filter(t=>t.transform[4]>=left-1&&t.transform[4]<right&&t.transform[5]<top&&t.transform[5]>=bottom);
+      const rows=bounds.slice(0,-1).map((y,i)=>xs.slice(0,-1).map((x,j)=>inside.filter(t=>t.transform[4]>=x-1&&t.transform[4]<xs[j+1]-1&&t.transform[5]<y&&t.transform[5]>=bounds[i+1]).sort((a,b)=>Math.abs(a.transform[5]-b.transform[5])>3?b.transform[5]-a.transform[5]:a.transform[4]-b.transform[4]).map(t=>t.str).join(" ").trim()));
+      if(rows.some(r=>r.filter(Boolean).length<2))continue;
+      try{grids.push({left,right,top,bottom,inside,line:tableLine(rows)});}catch(e){continue;}
+    }
+    return grids;
+  }
+
   async function extractPDF(file, onProgress) {
     if (!file) {
       throw new Error("Select a PDF file.");
@@ -506,6 +556,10 @@
         const content = await page.getTextContent();
 
         const rows = [];
+        const items=content.items.filter(t=>typeof t.str==='string');
+        let grids=[];try{grids=await pdfGridLines(page,items);}catch(e){console.warn('PDF grid detection skipped',e);}
+        const used=new Set(grids.flatMap(g=>g.inside));
+        const emitted=new Set();
 
         let line = [];
         let previousY = null;
@@ -513,6 +567,7 @@
         for (const item of content.items) {
           if (typeof item.str !== "string") continue;
 
+          if(used.has(item)){const g=grids.find(g=>g.inside.includes(item));if(!emitted.has(g)){if(line.length)rows.push(line.join(" "));line=[];previousY=null;rows.push(g.line);emitted.add(g);}continue;}
           const y = item.transform?.[5] ?? 0;
 
           if (
