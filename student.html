@@ -2265,7 +2265,7 @@ async function printTamilAnswerSheet(title,school,sections,filename){
   const add=(tag,value,parent=doc.body)=>{const el=doc.createElement(tag);el.textContent=String(value??"");parent.append(el);return el;};
   const header=add("header","");const img=doc.createElement("img");img.src=new URL("katralix.svg",location.href).href;header.append(img);add("strong","Katralix | Examination Management System",header);
   add("h2",school);add("h1",title);
-  for(const section of sections){add("h2",section.heading);for(const row of section.lines){const p=add("p",typeof row==="string"?row:row.text);if(typeof row!=="string"&&row.color)p.style.color=row.color;}}
+  for(const section of sections){add("h2",section.heading);for(const row of section.lines){if(row?.table){const t=row.table;if(Array.isArray(t.rows)&&t.rows.length){const table=doc.createElement("table");table.style.cssText="border-collapse:collapse;width:100%;margin:6px 0 10px;table-layout:fixed";const merges=Array.isArray(t.merges)?t.merges.filter(m=>Array.isArray(m)&&m.length===4&&m.every(Number.isInteger)&&m[0]>=0&&m[1]>=0&&m[2]>=m[0]&&m[3]>=m[1]&&m[2]<t.rows.length&&m[3]<t.rows[0].length):[];t.rows.forEach((r,i)=>{const tr=table.insertRow();tr.style.breakInside="avoid";r.forEach((v,j)=>{const m=merges.find(m=>i>=m[0]&&i<=m[2]&&j>=m[1]&&j<=m[3]);if(m&&(i!==m[0]||j!==m[1]))return;const cell=doc.createElement(t.header&&i===0?"th":"td");cell.textContent=String(v??"");cell.style.cssText="border:1px solid #64748b;padding:6px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top";if(m){cell.rowSpan=m[2]-m[0]+1;cell.colSpan=m[3]-m[1]+1;}tr.append(cell);});});doc.body.append(table);}continue;}const p=add("p",typeof row==="string"?row:row.text);if(typeof row!=="string"&&row.color)p.style.color=row.color;}}
   if(doc.fonts){await doc.fonts.load('11pt KatralixTamil','தமிழ்நாடு கல்வி');await doc.fonts.ready;}
   const win=frame.contentWindow;
   win.addEventListener("afterprint",()=>frame.remove(),{once:true});
@@ -2274,7 +2274,7 @@ async function printTamilAnswerSheet(title,school,sections,filename){
 }
 
 async function katralixPdf(title,school,sections,filename){
- if(/[\u0B80-\u0BFF]/u.test(JSON.stringify([title,school,sections]))){await printTamilAnswerSheet(title,school,sections,filename);return "print";}
+ if(sections.some(section=>section.lines.some(row=>row?.table))||/[\u0B80-\u0BFF]/u.test(JSON.stringify([title,school,sections]))){await printTamilAnswerSheet(title,school,sections,filename);return "print";}
  if(!window.pdfMake)throw Error("PDF library unavailable. Please refresh.");
  const tamil="https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/notosanstamil/NotoSansTamil%5Bwdth%2Cwght%5D.ttf";
  const fonts={Roboto:{normal:"Roboto-Regular.ttf",bold:"Roboto-Medium.ttf",italics:"Roboto-Italic.ttf",bolditalics:"Roboto-MediumItalic.ttf"},Tamil:{normal:tamil,bold:tamil,italics:tamil,bolditalics:tamil}};
@@ -2297,8 +2297,8 @@ async function downloadAnswerSheet(id,legacy){
  d=await response.json();if(!response.ok)throw Error(d.error||"Answer sheet unavailable.");}
  const label=l=>d.tamil_option_labels?({A:"அ",B:"ஆ",C:"இ",D:"ஈ"}[l]||l):l;
  const qs=d.questions||[],correct=qs.filter(q=>q.selected&&q.selected===q.correct).length,wrong=qs.filter(q=>q.selected&&q.selected!==q.correct).length;
- const sections=[{heading:"Student performance",lines:[d.name+" | Student ID: "+d.student_id,"Score: "+d.score,"Total: "+qs.length+" | Correct: "+correct+" | Incorrect: "+wrong+" | Unanswered: "+(qs.length-correct-wrong)]},...qs.map(q=>({heading:"Question "+q.number,lines:[q.question,...Object.entries(q.options||{}).map(([k,v])=>label(Array.isArray(q.options)?"ABCD"[Number(k)]:k)+". "+v),{text:"Selected: "+(label(q.selected)||"Unanswered")+" | Correct: "+label(q.correct)+" | Marks: "+q.marks,color:!q.selected?"#64748b":q.selected===q.correct?"#15803d":"#b91c1c"},...(q.explanation?["Explanation: "+q.explanation]:[])]}))];
- const output=await katralixPdf(d.title,d.school,sections,katralixPdfName(d.title,"Katralix",d.name));$("sheetMessage").textContent=output==="print"?"Choose Save as PDF in the print dialog to save your Tamil answer sheet.":"Answer sheet PDF downloaded.";
+ const sections=[{heading:"Student performance",lines:[d.name+" | Student ID: "+d.student_id,"Score: "+d.score,"Total: "+qs.length+" | Correct: "+correct+" | Incorrect: "+wrong+" | Unanswered: "+(qs.length-correct-wrong)]},...qs.map(q=>({heading:"Question "+q.number,lines:[q.question,...(q.table_data?.rows?.length?[{table:q.table_data}]:[]),...Object.entries(q.options||{}).map(([k,v])=>label(Array.isArray(q.options)?"ABCD"[Number(k)]:k)+". "+v),{text:"Selected: "+(label(q.selected)||"Unanswered")+" | Correct: "+label(q.correct)+" | Marks: "+q.marks,color:!q.selected?"#64748b":q.selected===q.correct?"#15803d":"#b91c1c"},...(q.explanation?["Explanation: "+q.explanation]:[])]}))];
+ const output=await katralixPdf(d.title,d.school,sections,katralixPdfName(d.title,"Katralix",d.name));$("sheetMessage").textContent=output==="print"?"Choose Save as PDF in the print dialog to save your answer sheet.":"Answer sheet PDF downloaded.";
  }catch(e){$("sheetMessage").textContent=e.message;}finally{b.disabled=false;}
 }
 function showResult(result){
