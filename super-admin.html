@@ -341,10 +341,10 @@ th{background:#f8fafc;white-space:nowrap}
  onclick="navigate('dashboard')">Dashboard</button>
 
  <button class="nav" data-page="schools"
- onclick="navigate('schools')">Manage Schools</button>
+ onclick="navigate('schools')">Manage Institutions</button>
 
  <button class="nav" data-page="register"
- onclick="navigate('register')">Register School</button>
+ onclick="navigate('register')">Register Institution</button>
 
  <button class="nav" data-page="admins"
  onclick="navigate('admins')">Administrators</button>
@@ -388,12 +388,12 @@ th{background:#f8fafc;white-space:nowrap}
 
  <div class="grid">
   <div class="stat">
-   Registered Schools
+   Registered Institutions
    <strong id="totalSchools">0</strong>
   </div>
 
   <div class="stat">
-   Active Schools
+   Active Institutions
    <strong id="activeSchools">0</strong>
   </div>
 
@@ -410,12 +410,12 @@ th{background:#f8fafc;white-space:nowrap}
 
  <div class="grid">
   <div class="stat">
-   School Administrators
+   Institution Administrators
    <strong id="totalAdmins">0</strong>
   </div>
 
   <div class="stat">
-   Inactive Schools
+   Inactive Institutions
    <strong id="inactiveSchools">0</strong>
   </div>
 
@@ -431,12 +431,12 @@ th{background:#f8fafc;white-space:nowrap}
  </div>
 
  <div class="card">
-  <h2>Recently Registered Schools</h2>
+  <h2>Recently Registered Institutions</h2>
   <div id="recentSchools"></div>
 
   <div class="actions">
    <button class="btn" onclick="navigate('register')">
-    + Register New School
+    + Register New Institution
    </button>
 
    <button class="btn secondary" onclick="refreshAll()">
@@ -451,22 +451,22 @@ th{background:#f8fafc;white-space:nowrap}
 
 <section id="schools" class="page" hidden>
 
- <h1>Manage Schools</h1>
+ <h1>Manage Institutions</h1>
 
  <div class="card">
   <div class="row">
 
    <div class="field">
-    <label>Search School</label>
+    <label>Search Institution</label>
     <input id="schoolSearch"
-    placeholder="School name or code"
+    placeholder="Institution name or code"
     oninput="renderSchools()">
    </div>
 
    <div class="field">
-    <label>School Status</label>
+    <label>Institution Status</label>
     <select id="schoolStatus" onchange="renderSchools()">
-     <option value="all">All Schools</option>
+     <option value="all">All Institutions</option>
      <option value="active">Active</option>
      <option value="inactive">Inactive</option>
     </select>
@@ -476,7 +476,7 @@ th{background:#f8fafc;white-space:nowrap}
 
   <div class="actions">
    <button class="btn" onclick="navigate('register')">
-    + Register School
+    + Register Institution
    </button>
 
    <button class="btn secondary" onclick="refreshAll()">
@@ -493,12 +493,12 @@ th{background:#f8fafc;white-space:nowrap}
 
 <section id="register" class="page" hidden>
 
- <h1>Register New School</h1>
+ <h1>Register New Institution</h1>
 
  <form id="registerForm">
 
   <div class="card">
-   <h2>School Information</h2>
+   <h2>Institution Information</h2>
 
    <label for="regInstitutionType">Institution Type</label>
    <select id="regInstitutionType" required>
@@ -507,10 +507,10 @@ th{background:#f8fafc;white-space:nowrap}
     <option value="others">Others</option>
    </select>
 
-   <label>School / College Name</label>
+   <label>Institution Name</label>
    <input id="regSchoolName" required maxlength="200">
 
-   <label>Unique School Code</label>
+   <label>Unique Institution Code</label>
    <input id="regSchoolCode"
    required pattern="[A-Za-z0-9_-]{3,20}"
    maxlength="20"
@@ -518,22 +518,22 @@ th{background:#f8fafc;white-space:nowrap}
 
    <div class="row">
     <div class="field">
-     <label>School Email</label>
+     <label>Institution Email</label>
      <input id="regSchoolEmail" type="email">
     </div>
 
     <div class="field">
-     <label>School Phone</label>
+     <label>Institution Phone</label>
      <input id="regSchoolPhone" maxlength="30">
     </div>
    </div>
 
-   <label>School Address</label>
+   <label>Institution Address</label>
    <textarea id="regSchoolAddress" maxlength="1000"></textarea>
   </div>
 
   <div class="card">
-   <h2>First School Administrator</h2>
+   <h2>First Institution Administrator</h2>
 
    <label>Administrator Name</label>
    <input id="regAdminName" required maxlength="150">
@@ -548,12 +548,12 @@ th{background:#f8fafc;white-space:nowrap}
 
    <div class="notice">
     Use at least 12 characters with uppercase, lowercase, a digit and a symbol. Maximum 72 UTF-8 bytes.
-    Share the credentials securely with the authorized school administrator.
+    Share the credentials securely with the authorized institution administrator.
    </div>
 
    <div class="actions">
     <button class="btn success" type="submit">
-     Register School and Administrator
+     Register Institution and Administrator
     </button>
    </div>
   </div>
@@ -566,11 +566,11 @@ th{background:#f8fafc;white-space:nowrap}
 
 <section id="admins" class="page" hidden>
 
- <h1>School Administrators</h1>
+ <h1>Institution Administrators</h1>
 
  <div class="card">
 
-  <label>Select School</label>
+  <label>Select Institution</label>
   <select id="adminSchool" onchange="loadAdmins()"></select>
 
   <div class="actions">
@@ -614,7 +614,7 @@ th{background:#f8fafc;white-space:nowrap}
   <div class="row">
 
    <div class="field">
-    <label>Filter by School</label>
+    <label>Filter by Institution</label>
     <select id="examSchool" onchange="renderExams()"></select>
    </div>
 
@@ -639,7 +639,7 @@ th{background:#f8fafc;white-space:nowrap}
   <table>
    <thead>
     <tr>
-     <th>School</th>
+     <th>Institution</th>
      <th>Examination</th>
      <th>Standard</th>
      <th>Duration</th>
@@ -667,7 +667,7 @@ th{background:#f8fafc;white-space:nowrap}
   <div class="row">
 
    <div class="field">
-    <label>Select School</label>
+    <label>Select Institution</label>
     <select id="resultSchool"
     onchange="fillResultExams();renderResults()"></select>
    </div>
@@ -729,7 +729,7 @@ th{background:#f8fafc;white-space:nowrap}
    <thead>
     <tr>
      <th>Exam Rank</th>
-     <th>School</th>
+     <th>Institution</th>
      <th>Examination</th>
      <th>Student Name</th>
      <th>Student ID</th>
@@ -751,10 +751,10 @@ th{background:#f8fafc;white-space:nowrap}
 
 <section id="analytics" class="page" hidden>
 
- <h1>School-wise Analytics</h1>
+ <h1>Institution-wise Analytics</h1>
 
  <div class="card">
-  <h2>Submitted Attempts by School</h2>
+  <h2>Submitted Attempts by Institution</h2>
   <div id="analyticsBars"></div>
  </div>
 
@@ -762,7 +762,7 @@ th{background:#f8fafc;white-space:nowrap}
   <table>
    <thead>
     <tr>
-     <th>School</th>
+     <th>Institution</th>
      <th>Administrators</th>
      <th>Total Exams</th>
      <th>Published</th>
@@ -832,16 +832,16 @@ th{background:#f8fafc;white-space:nowrap}
 <div id="schoolModal" class="modal" hidden>
  <div class="modal-body">
 
-  <h2>Edit School Details</h2>
+  <h2>Edit Institution Details</h2>
 
   <form id="editSchoolForm">
 
    <input type="hidden" id="editSchoolId">
 
-   <label>School Name</label>
+   <label>Institution Name</label>
    <input id="editSchoolName" required maxlength="200">
 
-   <label>School Code (Read only)</label>
+   <label>Institution Code (Read only)</label>
    <input id="editSchoolCode" readonly>
 
    <label>Email</label>
@@ -868,13 +868,13 @@ th{background:#f8fafc;white-space:nowrap}
 <div id="addAdminModal" class="modal" hidden>
  <div class="modal-body">
 
-  <h2>Add School Administrator</h2>
+  <h2>Add Institution Administrator</h2>
 
   <form id="addAdminForm">
 
    <input type="hidden" id="addAdminSchoolId">
 
-   <label>School</label>
+   <label>Institution</label>
    <input id="addAdminSchoolName" readonly>
 
    <label>Administrator Name</label>
@@ -1248,8 +1248,8 @@ function fillSchoolSelector(id,allowAll){
  const previous=select.value;
 
  select.innerHTML=
-  (allowAll?'<option value="">All Schools</option>':
-   '<option value="">Select School</option>')+
+  (allowAll?'<option value="">All Institutions</option>':
+   '<option value="">Select Institution</option>')+
 
   schools.map(s=>`
    <option value="${esc(s.id)}">
@@ -1370,7 +1370,7 @@ function renderSchools(){
      <div style="flex:1">
       <h3>${esc(s.name)}</h3>
 
-      <p class="muted">School Code: ${esc(s.code)}</p>
+      <p class="muted">Institution Code: ${esc(s.code)}</p>
       <p class="muted">Email: ${esc(s.email||"—")}</p>
       <p class="muted">Phone: ${esc(s.phone||"—")}</p>
       <p class="muted">${esc(s.address||"")}</p>
@@ -1454,7 +1454,7 @@ $("registerForm").addEventListener("submit",async event=>{
   };
 
   if(!payload.school_name||!payload.admin_name){
-   throw new Error("School and administrator names are required.");
+   throw new Error("Institution and administrator names are required.");
   }
 
   await invokeFunction("create-school-admin",payload);
@@ -1465,7 +1465,7 @@ $("registerForm").addEventListener("submit",async event=>{
 
   navigate("schools");
 
-  notify("School and administrator registered successfully.");
+  notify("Institution and administrator registered successfully.");
 
  }catch(error){
 
@@ -1506,7 +1506,7 @@ $("editSchoolForm").addEventListener("submit",async event=>{
 
   const name=$("editSchoolName").value.trim();
 
-  if(!name)throw new Error("Enter the school name.");
+  if(!name)throw new Error("Enter the institution name.");
 
   const {error}=await db.from("schools")
    .update({
@@ -1532,7 +1532,7 @@ $("editSchoolForm").addEventListener("submit",async event=>{
 
   await refreshAll();
 
-  notify("School details updated.");
+  notify("Institution details updated.");
 
  }catch(error){
 
@@ -1552,10 +1552,10 @@ async function toggleSchool(id){
 
   const s=schools.find(x=>x.id===id);
 
-  if(!s)throw new Error("School not found.");
+  if(!s)throw new Error("Institution not found.");
 
   const message=s.active
-   ? "Deactivate "+s.name+"? New student sessions and school administrator access to examinations will be blocked. Existing student sessions can continue."
+   ? "Deactivate "+s.name+"? New student sessions and institution administrator access to examinations will be blocked. Existing student sessions can continue."
    : "Activate "+s.name+"?";
 
   if(!confirm(message))return;
@@ -1573,7 +1573,7 @@ async function toggleSchool(id){
 
   await refreshAll();
 
-  notify(s.active?"School deactivated.":"School activated.");
+  notify(s.active?"Institution deactivated.":"Institution activated.");
 
  }catch(error){
 
@@ -1655,12 +1655,12 @@ function openAddAdmin(){
  const s=schools.find(x=>x.id===$("adminSchool").value);
 
  if(!s){
-  notify("Select a school first.",true);
+  notify("Select an institution first.",true);
   return;
  }
 
  if(!s.active){
-  notify("Activate the school first.",true);
+  notify("Activate the institution first.",true);
   return;
  }
 
