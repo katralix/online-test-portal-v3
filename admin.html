@@ -1001,7 +1001,7 @@ function examTab(t){const e=exams.find(x=>x.id===workspaceExamId);if(!e)return;c
 function showExamImport(){$("importTest").value=workspaceExamId;$("import").hidden=false;$("import").scrollIntoView({behavior:"smooth",block:"start"});saveAdminRoute();}
 function renderExamWorkspace(){const e=exams.find(x=>x.id===workspaceExamId);if(!e)return;const id=e.id,rows=attempts.filter(a=>a.test_id===id).sort((a,b)=>Number(b.score)-Number(a.score)),ps=rows.map(a=>anaPct(a,e)).filter(v=>v!==null&&Number.isFinite(v));$("workspaceTitle").textContent=e.title;const state=examStatus(e);$("workspaceStatus").className="examState "+state.toLowerCase();$("workspaceStatus").textContent=state==="Upcoming"?"Published":state;$("workspaceMeta").innerHTML=[["Standard / Category",[e.exam_category||e.school_standard||"—",e.section?"Section "+e.section:""].filter(Boolean).join(" · ")],["Duration",e.minutes+" minutes"],["Start (IST)",e.start_at?fmt(e.start_at):"Not scheduled"],["End (IST)",e.start_at?fmt(new Date(Date.parse(e.start_at)+Number(e.minutes)*60000).toISOString()):"Not scheduled"]].map(([k,v])=>'<div><span class="muted">'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join("");const tabs=arrangeExamTabs(e);if(!tabs.some(([k])=>k===workspaceTab)){examTab(tabs[0][0]);return;}const stats=(items)=>'<div class="grid">'+items.map(([k,v])=>`<div class="stat">${esc(k)}<strong>${esc(v)}</strong></div>`).join("")+'</div>';const pct=v=>v===null?"—":anaFmt(v)+"%";
 $("examPaneAnalytics").innerHTML='<h2>Examination Report</h2>'+stats([["Completed submissions",rows.length],["Average",pct(anaAvg(ps))],["Highest",pct(ps.length?Math.max(...ps):null)]])+'<h3>Students who completed the examination</h3><input id="workspaceResultSearch" placeholder="Search student name or ID" oninput="renderWorkspaceReport()"><div id="workspaceReportRows"></div><div class="actions"><button class="btn danger" onclick="exportWorkspaceReport(false)">Download PDF</button><button class="btn success" onclick="exportWorkspaceReport(true)">Download Excel</button><button class="btn secondary" onclick="refreshAll()">Refresh report</button></div>';renderWorkspaceReport();
-$("examPaneSettings").innerHTML=`<h2>Examination Publication</h2><p class="muted">Access: ${esc(e.access_type||"legacy")}</p><div class="examSettings"><button class="btn secondary" onclick="copyLink('${id}')">Copy exam link</button><button class="btn secondary" onclick="openStudent('${id}')">Preview exam</button><button class="btn secondary" onclick="editExam('${id}')">Edit examination / schedule</button><button class="btn ${e.published?"danger":"success"}" onclick="togglePublish('${id}')" ${state==="Completed"?"disabled":""}>${e.published?"Unpublish":"Publish"} examination</button><button class="btn secondary" onclick="toggleSheet('${id}')">${e.release_answer_sheet?"Withdraw":"Authorize"} answer sheets</button><button class="btn danger" onclick="deleteExam('${id}')">Delete examination</button></div>`;}
+$("examPaneSettings").innerHTML=`<h2>Examination Publication</h2><p class="muted">Access: ${esc(e.access_type||"legacy")}</p><div class="examSettings"><button class="btn secondary" onclick="copyLink('${id}')">Copy exam link</button><button class="btn secondary" onclick="copyExamInvitation('${id}')">Copy WhatsApp invitation</button><button class="btn secondary" onclick="openStudent('${id}')">Preview exam</button><button class="btn secondary" onclick="editExam('${id}')">Edit examination / schedule</button><button class="btn ${e.published?"danger":"success"}" onclick="togglePublish('${id}')" ${state==="Completed"?"disabled":""}>${e.published?"Unpublish":"Publish"} examination</button><button class="btn secondary" onclick="toggleSheet('${id}')">${e.release_answer_sheet?"Withdraw":"Authorize"} answer sheets</button><button class="btn danger" onclick="deleteExam('${id}')">Delete examination</button></div>`;}
 function workspaceReportData(){const e=exams.find(x=>x.id===workspaceExamId);if(!e)return [];const rows=attempts.filter(a=>a.test_id===e.id).sort((a,b)=>Number(b.score)-Number(a.score)||Date.parse(a.submitted_at)-Date.parse(b.submitted_at));let rank=0,last=null;return rows.map((a,i)=>{const s=Number(a.score);if(i===0||s!==last)rank=i+1;last=s;return [rank,String(a.student_name||""),String(a.student_id||""),s,Number(a.correct),Number(a.wrong),Number(a.unanswered),fmt(a.submitted_at)];});}
 const workspaceReportHeaders=["Rank","Student Name","Student ID","Score","Correct","Wrong","Unanswered","Submitted (IST)"];
 function historyFor(a){return attemptHistory.filter(h=>h.test_id===a.test_id&&String(h.student_id).trim().toLowerCase()===String(a.student_id).trim().toLowerCase());}
@@ -1035,6 +1035,29 @@ async function copyLink(id){
  }catch{
   window.prompt("Copy student examination link:",studentLink(id));
  }
+}
+
+async function copyExamInvitation(id){
+ try{
+  const e=exams.find(x=>x.id===id);
+  if(!e||!school)throw Error("Examination not found.");
+  if(!e.published)throw Error("Publish the examination before sharing.");
+  const rows=await fetchAll("questions",q=>q.eq("school_id",school.id).eq("test_id",id).order("id"));
+  const marks=Number(e.marks),minutes=Number(e.minutes);
+  if(!rows.length||!Number.isFinite(marks)||!Number.isFinite(minutes)||minutes<=0)throw Error("Complete the examination details before sharing.");
+  const lines=["*ONLINE EXAMINATION*","", "*Test name:* "+e.title,"*Total marks:* "+Number((rows.length*marks).toFixed(8)),"*Duration:* "+minutes+" minutes"];
+  const start=Date.parse(e.start_at);
+  if(Number.isFinite(start)){
+   const dateFmt=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric"});
+   const timeFmt=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hour:"numeric",minute:"2-digit",hour12:true});
+   const end=start+minutes*60000;
+   lines.push("*Scheduled date:* "+dateFmt.format(start),"*Time:* "+timeFmt.format(start)+" – "+(dateFmt.format(start)===dateFmt.format(end)?"":dateFmt.format(end)+" ")+timeFmt.format(end)+" (IST)");
+  }else lines.push("*Schedule:* Not scheduled");
+  lines.push("","Click the link below to attend the examination.",studentLink(id));
+  const message=lines.join("\n");
+  try{await navigator.clipboard.writeText(message);notify("WhatsApp invitation copied. Paste it into WhatsApp.");}
+  catch{window.prompt("Copy examination invitation:",message);}
+ }catch(error){notify(error.message,true);}
 }
 
 let teacherPreviewBusy=false;
