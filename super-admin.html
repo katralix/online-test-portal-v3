@@ -1093,8 +1093,10 @@ async function fetchAll(table,configure){
 }
 
 function validateAdministratorPassword(password){
- if(password.length<12||new TextEncoder().encode(password).length>72){
-  throw new Error("Use at least 12 characters and at most 72 UTF-8 bytes.");
+ if(password.length<12||new TextEncoder().encode(password).length>72||
+    !/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[0-9]/.test(password)||
+    !/[!@#$%^&*()_+={}\[\];:'"\\|<>?,./~`-]/.test(password)){
+  throw new Error("Use at least 12 characters and at most 72 UTF-8 bytes, including uppercase, lowercase, a digit and a symbol.");
  }
  return password;
 }
