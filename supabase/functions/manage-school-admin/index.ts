@@ -303,7 +303,7 @@ Deno.serve(async (req) => {
             .range(offset, offset + 99);
 
         if (error) {
-          throw new PublicError(error.code === "weak_password" ? administratorPasswordRequirements : "Unable to complete administrator operation");
+          throw new PublicError("Unable to complete administrator operation");
         }
 
         for (const item of data ?? []) {
@@ -390,7 +390,7 @@ Deno.serve(async (req) => {
         );
 
       if (error) {
-        throw new PublicError("Unable to complete administrator operation");
+        throw new PublicError(error.code === "weak_password" ? administratorPasswordRequirements : "Unable to complete administrator operation");
       }
 
       return response({
