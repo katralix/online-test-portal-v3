@@ -201,6 +201,7 @@ Deno.serve(async (req) => {
 
       const candidate = test.access_type === "legacy" ? null : await identity(req);
       if(test.access_type !== "legacy" && (!candidate || (test.access_type === "private" && (candidate.account_type !== "institutional" || candidate.school_id !== school.id)))) return reply({error:"Eligible candidate login required"},403);      // Class and section eligibility for private exams
+      let batchName: string | null = null;
       if (test.access_type === "private") {
         const { data: account, error: accountError } =
           await db.from("student_accounts")
@@ -251,6 +252,9 @@ Deno.serve(async (req) => {
           if (!assigned) {
             return reply({ error: "This examination is not assigned to your batch" }, 403);
           }
+          const batch = await db.from("institution_batches").select("name")
+            .eq("school_id", school.id).eq("id", student.batch_id).maybeSingle();
+          if (!batch.error) batchName = batch.data?.name || null;
         } else {
         const normalizeClass = (value: unknown) =>
           String(value ?? "")
@@ -331,10 +335,13 @@ Deno.serve(async (req) => {
           name: school.name,
           code: school.code,
           logo_url: school.logo_url,
+          institution_type: school.institution_type,
         },
         test: {
           title: test.title,
           standard: test.school_standard,
+          section: test.section,
+          batch_name: batchName,
           minutes: test.minutes,
           marks: test.marks,
           negative: test.negative,

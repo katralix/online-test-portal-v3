@@ -437,13 +437,33 @@ Deno.serve(async (req) => {
     // ======================================
 
     let school_logo_url = null;
+    let institution_type = null;
+    let batch_name = null;
     if (result.data.account_type !== 'public' && result.data.school_id) {
-      const branding = await db.from('schools').select('logo_url').eq('id', result.data.school_id).eq('active', true).maybeSingle();
-      if (!branding.error) school_logo_url = branding.data?.logo_url || null;
+      const branding = await db.from('schools').select('logo_url,institution_type').eq('id', result.data.school_id).eq('active', true).maybeSingle();
+      if (!branding.error) {
+        school_logo_url = branding.data?.logo_url || null;
+        institution_type = branding.data?.institution_type || null;
+      }
+      if (institution_type === 'coaching' || institution_type === 'others') {
+        const institutionId = result.data.school_id;
+        const enrollment = await db.from('students')
+          .select('batch_id,student_accounts!inner(user_id)')
+          .eq('school_id', institutionId).eq('active', true)
+          .eq('student_accounts.user_id', user.id)
+          .eq('student_accounts.active', true).maybeSingle();
+        if (!enrollment.error && enrollment.data?.batch_id) {
+          const batch = await db.from('institution_batches').select('name')
+            .eq('school_id', institutionId).eq('id', enrollment.data.batch_id).maybeSingle();
+          if (!batch.error) batch_name = batch.data?.name || null;
+        }
+      }
     }
     return reply({
       ...result.data,
       school_logo_url,
+      institution_type,
+      batch_name,
       target_exam,
       results: history.data
     });
