@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
 const origins = new Set([
@@ -63,7 +64,14 @@ Deno.serve(async (request) => {
     if (!url || !secret || !publishable) return reply({ error: "Deletion service unavailable" }, 503);
     const admin = createClient(url, secret, options);
     if (workerSecret) {
-      if (workerSecret.length !== 72) return reply({ error: "Unauthorized worker" }, 401);
+      const configured = Deno.env.get("KATRALIX_RECYCLE_WORKER_TOKEN");
+      const validToken = /^[0-9a-f]{64}$/;
+      if (!configured || !validToken.test(configured))
+        return reply({ error: "Scheduled worker unavailable" }, 503);
+      const encoder = new TextEncoder();
+      if (!validToken.test(workerSecret) ||
+          !timingSafeEqual(encoder.encode(workerSecret), encoder.encode(configured)))
+        return reply({ error: "Unauthorized worker" }, 401);
       const worker = await admin.rpc("run_authenticated_institution_recycle_sweep", { p_secret: workerSecret });
       if (worker.error) return reply({ error: "Scheduled sweep failed" }, 503);
       if (worker.data !== true) return reply({ error: "Unauthorized worker" }, 401);

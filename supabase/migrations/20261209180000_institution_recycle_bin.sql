@@ -293,16 +293,17 @@ grant execute on function public.institution_deletion_cleanup(uuid,uuid,uuid[],b
 
 create table v3_security.institution_recycle_worker (
   singleton boolean primary key check (singleton),
-  secret text not null,
   endpoint text check (endpoint ~ '^https://[a-z0-9]+[.]supabase[.]co/functions/v1/delete-institution$')
 );
 alter table v3_security.institution_recycle_worker enable row level security;
 revoke all on v3_security.institution_recycle_worker from public,anon,authenticated,service_role;
-insert into v3_security.institution_recycle_worker(singleton, secret) values(true, gen_random_uuid()::text||gen_random_uuid()::text);
+insert into v3_security.institution_recycle_worker(singleton) values(true);
 
 create function public.verify_institution_recycle_worker(p_secret text)
 returns boolean language sql security definer stable set search_path = '' as $$
-  select exists(select 1 from v3_security.institution_recycle_worker where secret=p_secret);
+  select exists(select 1 from vault.decrypted_secrets
+    where name='katralix_recycle_worker_token'
+      and length(decrypted_secret)=64 and decrypted_secret !~ '[^0-9a-f]' and decrypted_secret=p_secret);
 $$;
 revoke all on function public.verify_institution_recycle_worker(text) from public,anon,authenticated;
 grant execute on function public.verify_institution_recycle_worker(text) to service_role;
@@ -336,6 +337,8 @@ begin
   if not public.verify_institution_recycle_worker(p_secret) then return false; end if;
   if not exists(select 1 from v3_security.institution_recycle_worker where endpoint is not null)
     then return false; end if;
+  if not exists(select 1 from cron.job where jobname='katralix-institution-recycle-purge' and active)
+    then return false; end if;
   perform v3_security.sweep_expired_institutions();
   return true;
 end;
@@ -347,8 +350,11 @@ create function v3_security.run_institution_recycle_schedule()
 returns void language plpgsql set search_path = '' as $$
 declare worker_secret text; worker_endpoint text;
 begin
-  select secret, endpoint into strict worker_secret, worker_endpoint from v3_security.institution_recycle_worker;
+  select endpoint into strict worker_endpoint from v3_security.institution_recycle_worker;
   if worker_endpoint is null then return; end if;
+  select decrypted_secret into worker_secret from vault.decrypted_secrets
+    where name='katralix_recycle_worker_token';
+  if worker_secret is null or length(worker_secret)<>64 or worker_secret ~ '[^0-9a-f]' then return; end if;
   if exists(select 1 from v3_security.recycled_institutions where expires_at<=clock_timestamp())
      or exists(select 1 from v3_security.institution_deletions where completed_at is null) then
     perform net.http_post(
@@ -362,8 +368,12 @@ end;
 $$;
 revoke all on function v3_security.run_institution_recycle_schedule() from public,anon,authenticated,service_role;
 
--- Deploy delete-institution with gateway JWT verification disabled for the scheduler.
--- Browser requests still require Auth and the Super Admin role; scheduled requests require
--- the generated private token. Set endpoint to this environment's function URL after deployment.
-select cron.schedule('katralix-institution-recycle-purge','*/15 * * * *',
-  'select v3_security.run_institution_recycle_schedule();');
+-- Register the job inactive. Activation is a separate, approved release step.
+do $$
+declare scheduled_job bigint;
+begin
+  scheduled_job := cron.schedule('katralix-institution-recycle-purge','*/15 * * * *',
+    'select v3_security.run_institution_recycle_schedule();');
+  perform cron.alter_job(scheduled_job, active := false);
+end;
+$$;
