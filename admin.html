@@ -886,7 +886,7 @@ function renderDashboard(){
  `).join("")||"No examinations created.";
 }
 
-function syncExamForm(){const off=$("disableExamClass").checked;$("examStandard").disabled=off;$("examStandard").required=!off;$("examSection").disabled=off;$("examCategoryWrap").hidden=!off;$("examCategory").required=off;$("manualInstructionWrap").hidden=!$("manualInstructions").checked;}
+function syncExamForm(){const off=$("disableExamClass").checked,batches=usesBatches();$("examClassPair").hidden=batches;$("examStandard").disabled=off||batches;$("examStandard").required=!off&&!batches;$("examSection").disabled=off||batches;$("examCategoryWrap").hidden=!off;$("examCategory").required=off;$("manualInstructionWrap").hidden=!$("manualInstructions").checked;}
 function updateExamEnd(){const d=$("examDate").value,t=$("examTime").value,n=Number($("examMinutes").value);$("examEndPreview").textContent=d&&t&&n>0?"Calculated end (IST): "+fmt(new Date(Date.parse(d+"T"+t+":00+05:30")+n*60000).toISOString()):"";}
 $("examMinutes").addEventListener("input",updateExamEnd);
 function newExam(button){examBatchIds=[];examBatchPickerOpen=true;renderExamBatchPicker();
@@ -925,8 +925,8 @@ $("examForm").addEventListener("submit",async event=>{
    custom_fields:collectCustomFields(),
    title:$("examTitle").value.trim(),
    slug:$("examSlug").value.trim(),
-   school_standard:off?null:$("examStandard").value.trim(),
-   section:off?null:$("examSection").value||null,
+   school_standard:off||usesBatches()?null:$("examStandard").value.trim(),
+   section:off||usesBatches()?null:$("examSection").value||null,
    exam_category:off?$("examCategory").value.trim():null,
    minutes:Number($("examMinutes").value),
    marks:Number($("examMarks").value),
@@ -934,11 +934,18 @@ $("examForm").addEventListener("submit",async event=>{
    start_at:start?new Date(start+":00+05:30").toISOString():null
   };
 
-  if(!payload.title||!payload.slug||(off?!payload.exam_category:!payload.school_standard)){
+  if(!payload.title||!payload.slug||(off?!payload.exam_category:!usesBatches()&&!payload.school_standard)){
    throw new Error("Complete all required fields.");
   }
 
-  if(id){
+  if(usesBatches()){
+   if(!examBatchIds.length)throw Error("Select at least one batch.");
+   if(id)await ensureEditable(id);
+   const {data,error}=await db.rpc("save_batch_exam",{
+    p_school:school.id,p_test:id||null,p_details:payload,p_batches:examBatchIds
+   });
+   check(error);id=data;
+  }else if(id){
    await ensureEditable(id);
 
    const {error}=await db.from("tests")
@@ -1104,6 +1111,12 @@ async function editExam(id){
 
   const e=exams.find(x=>x.id===id);
 
+  if(usesBatches()){
+   const rows=await fetchAll("exam_batches",q=>q.eq("school_id",school.id).eq("test_id",id).order("batch_id"));
+   examBatchIds=rows.map(row=>row.batch_id);
+   examBatchPickerOpen=!examBatchIds.length;
+   renderExamBatchPicker();
+  }
   $("editExamId").value=e.id;
   $("examTitle").value=e.title;
   $("examSlug").value=e.slug;
@@ -2037,7 +2050,7 @@ function renderExamBatchPicker(){if(!usesBatches())return;const host=$("examBatc
 function usesBatches(){return ["coaching","others"].includes(school?.institution_type);}
 async function loadBatches(){if(!usesBatches())return;institutionBatches=await fetchAll("institution_batches",q=>q.eq("school_id",school.id).order("name").order("id"));const sel=$("directoryBatch"),prev=sel.value;sel.replaceChildren(new Option("Select batch",""),...institutionBatches.map(b=>new Option(b.name,b.id)));sel.value=institutionBatches.some(b=>b.id===prev)?prev:"";renderExamBatchPicker();}
 async function manageBatch(action){try{const id=selectedClass,b=institutionBatches.find(x=>x.id===id);if(action!=="create"&&!b)throw Error("Select a batch first.");if(action==="delete"){if(!confirm("Delete unused batch "+b.name+"?"))return;check((await db.from("institution_batches").delete().eq("school_id",school.id).eq("id",id)).error);selectedClass="";}else{const name=prompt(action==="create"?"New batch name":"Rename batch",b?.name||"")?.trim();if(!name)return;if(name.length>100)throw Error("Batch name is too long.");const result=action==="create"?await db.from("institution_batches").insert({school_id:school.id,name}):await db.from("institution_batches").update({name}).eq("school_id",school.id).eq("id",id);check(result.error);}await loadDirectory();}catch(e){notify(e.message,true);}}
-function configureInstitution(){if(!usesBatches())return;$("examBatchWrap").hidden=false;$("studentTabDirectory").textContent="Students / Batch Workspace";$("classWorkspace").previousElementSibling.textContent="Batch Workspace";$("batchActions").hidden=false;$("directoryBatchWrap").hidden=false;$("directoryBatch").required=true;for(const id of ["directoryClass","directorySection"]){$(id).hidden=true;$(id).previousElementSibling.hidden=true;}$("directorySectionFilter").closest(".field").hidden=true;$("directorySearch").placeholder="Search name, ID or batch";}
+function configureInstitution(){if(!usesBatches())return;$("examBatchWrap").hidden=false;syncExamForm();$("studentTabDirectory").textContent="Students / Batch Workspace";$("classWorkspace").previousElementSibling.textContent="Batch Workspace";$("batchActions").hidden=false;$("directoryBatchWrap").hidden=false;$("directoryBatch").required=true;for(const id of ["directoryClass","directorySection"]){$(id).hidden=true;$(id).previousElementSibling.hidden=true;}$("directorySectionFilter").closest(".field").hidden=true;$("directorySearch").placeholder="Search name, ID or batch";}
 function classKey(value){const s=String(value||"").trim();const m=s.match(/^(?:class\s*|standard\s*|grade\s*)?(\d{1,2})(?:st|nd|rd|th)?(?:\s*(?:standard|std|class|grade))?$/i);return m?String(Number(m[1])):s;}
 function studentTab(name){performanceRevision++;$("studentPerformance").hidden=true;for(const key of ["Directory","Registration","Reset"]){$("studentPane"+key).hidden=key!==name;$("studentTab"+key).setAttribute("aria-pressed",String(key===name));}if(name==="Reset")loadResetRequests();}
 function selectClass(value){selectedClass=value;$("directorySectionFilter").value="";$("directorySearch").value="";renderDirectory();$("studentDirectoryPanel").scrollIntoView({behavior:"smooth",block:"start"});}
