@@ -729,7 +729,8 @@ input[type=text]{
 #questionContent:has(#questionImageBox.side:not([hidden])){padding-right:calc(30% + 12px)}
 #questionContent:has(#questionImageBox.side:not([hidden])) #questionImageBox.side{position:absolute;right:0;top:0;width:30%;margin:0}
 }
-</style></head>
+</style><script defer src="/dev-mode.js"></script>
+</head>
 
 <body>
 
@@ -793,7 +794,7 @@ input[type=text]{
    required maxlength="100" autocomplete="off">
 
    <div class="notice">
-    Enter your correct name and school-issued student ID.
+    Enter your correct name and student ID.
     Only one examination session is permitted per student ID.
    </div>
 
@@ -1087,7 +1088,7 @@ input[type=text]{
   <p id="closedMessage">
    The permitted examination time has ended.
   </p>
-  <p>Please contact your school administrator if required.</p>
+  <p>Please contact your institution administrator if required.</p>
  </div>
 </section>
 
@@ -1288,10 +1289,7 @@ function applyDetails(data){
 
  $("testName").textContent=test.title||"";
 
- $("standard").textContent=
-  test.standard||test.school_standard
-  ?"Standard: "+(test.standard||test.school_standard)
-  :"";
+ $("standard").textContent=examGroupingInfo().map(([label,value])=>label+": "+value).join(" · ");
 
  const logo=$("schoolLogo");
 
@@ -1379,13 +1377,19 @@ function infoHTML(items){
 
 }
 
+function examGroupingInfo(){
+ const standard=test.standard||test.school_standard;
+ if(["coaching","others"].includes(school.institution_type))return test.batch_name?[["Batch",test.batch_name]]:[];
+ return standard?[["Standard",standard],...(test.section?[["Section",test.section]]:[])]:[];
+}
+
 function renderInfo(){
 
  const items=[
 
   ["Examination",test.title||"—"],
 
-  ["Standard",test.standard||test.school_standard||"—"],
+  ...examGroupingInfo(),
 
   ["Duration",(test.minutes||0)+" minutes"],
 
