@@ -2147,7 +2147,7 @@ $("saForm").onsubmit=async event=>{
  try{
   const result=await saRequest(saAccount.exists?"reset_password":"create",{generate_password:true});
   if(typeof result.password!=="string")throw Error("The server did not return generated credentials.");
-  $("saCredentialText").value=["Institution code: "+school.code,"Student ID: "+student.student_id,"Temporary password: "+result.password].join("\n");
+  $("saCredentialText").value=["Institution code: "+school.code,"Student ID: "+student.student_id,"Password: "+result.password].join("\n");
   $("saCredentials").hidden=false;
   notify(result.message);
   await saRefresh();
