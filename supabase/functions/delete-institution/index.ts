@@ -64,8 +64,9 @@ Deno.serve(async (request) => {
     const admin = createClient(url, secret, options);
     if (workerSecret) {
       if (workerSecret.length !== 72) return reply({ error: "Unauthorized worker" }, 401);
-      const worker = await admin.rpc("verify_institution_recycle_worker", { p_secret: workerSecret });
-      if (worker.error || worker.data !== true) return reply({ error: "Unauthorized worker" }, 401);
+      const worker = await admin.rpc("run_authenticated_institution_recycle_sweep", { p_secret: workerSecret });
+      if (worker.error) return reply({ error: "Scheduled sweep failed" }, 503);
+      if (worker.data !== true) return reply({ error: "Unauthorized worker" }, 401);
       const pending = await admin.rpc("institution_deletion_cleanup", {
         p_actor: null, p_job: null, p_done_files: [], p_run_accounts: false,
       });

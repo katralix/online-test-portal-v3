@@ -294,7 +294,8 @@ grant execute on function public.institution_deletion_cleanup(uuid,uuid,uuid[],b
 create table v3_security.institution_recycle_worker (
   singleton boolean primary key check (singleton),
   secret text not null,
-  endpoint text check (endpoint ~ '^https://[a-z0-9]+[.]supabase[.]co/functions/v1/delete-institution
+  endpoint text check (endpoint ~ '^https://[a-z0-9]+[.]supabase[.]co/functions/v1/delete-institution$')
+);
 alter table v3_security.institution_recycle_worker enable row level security;
 revoke all on v3_security.institution_recycle_worker from public,anon,authenticated,service_role;
 insert into v3_security.institution_recycle_worker(singleton, secret) values(true, gen_random_uuid()::text||gen_random_uuid()::text);
@@ -329,14 +330,27 @@ end;
 $$;
 revoke all on function v3_security.sweep_expired_institutions() from public,anon,authenticated,service_role;
 
+create function public.run_authenticated_institution_recycle_sweep(p_secret text)
+returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.verify_institution_recycle_worker(p_secret) then return false; end if;
+  if not exists(select 1 from v3_security.institution_recycle_worker where endpoint is not null)
+    then return false; end if;
+  perform v3_security.sweep_expired_institutions();
+  return true;
+end;
+$$;
+revoke all on function public.run_authenticated_institution_recycle_sweep(text) from public,anon,authenticated;
+grant execute on function public.run_authenticated_institution_recycle_sweep(text) to service_role;
+
 create function v3_security.run_institution_recycle_schedule()
 returns void language plpgsql set search_path = '' as $$
 declare worker_secret text; worker_endpoint text;
 begin
   select secret, endpoint into strict worker_secret, worker_endpoint from v3_security.institution_recycle_worker;
   if worker_endpoint is null then return; end if;
-  perform v3_security.sweep_expired_institutions();
-  if exists(select 1 from v3_security.institution_deletions where completed_at is null) then
+  if exists(select 1 from v3_security.recycled_institutions where expires_at<=clock_timestamp())
+     or exists(select 1 from v3_security.institution_deletions where completed_at is null) then
     perform net.http_post(
       url := worker_endpoint,
       body := '{"action":"scheduled_cleanup"}'::jsonb,
@@ -348,64 +362,8 @@ end;
 $$;
 revoke all on function v3_security.run_institution_recycle_schedule() from public,anon,authenticated,service_role;
 
--- After deploying the worker, set the private endpoint column to this environment's function URL.
--- The schedule is inert until an endpoint is configured. The job command contains no token.
-select cron.schedule('katralix-institution-recycle-purge','*/15 * * * *',
-  'select v3_security.run_institution_recycle_schedule();');
-)
-);
-alter table v3_security.institution_recycle_worker enable row level security;
-revoke all on v3_security.institution_recycle_worker from public,anon,authenticated,service_role;
-insert into v3_security.institution_recycle_worker values(true, gen_random_uuid()::text||gen_random_uuid()::text);
-
-create function public.verify_institution_recycle_worker(p_secret text)
-returns boolean language sql security definer stable set search_path = '' as $$
-  select exists(select 1 from v3_security.institution_recycle_worker where secret=p_secret);
-$$;
-revoke all on function public.verify_institution_recycle_worker(text) from public,anon,authenticated;
-grant execute on function public.verify_institution_recycle_worker(text) to service_role;
-
-create function v3_security.sweep_expired_institutions()
-returns integer language plpgsql set search_path = '' as $$
-declare item record; plan jsonb; purged integer := 0;
-begin
-  for item in select institution_id from v3_security.recycled_institutions
-      where expires_at<=clock_timestamp()
-      order by last_purge_attempt_at nulls first, expires_at limit 5
-  loop
-    begin
-      plan := public.preview_institution_deletion(null,item.institution_id);
-      perform public.commit_institution_deletion(null,item.institution_id,plan->>'code',plan->'counts',plan->'files');
-      purged := purged+1;
-    exception when others then
-      -- A blocked or changed institution remains in the bin for later inspection and retry.
-      update v3_security.recycled_institutions set last_purge_attempt_at=clock_timestamp()
-        where institution_id=item.institution_id;
-    end;
-  end loop;
-  return purged;
-end;
-$$;
-revoke all on function v3_security.sweep_expired_institutions() from public,anon,authenticated,service_role;
-
-create function v3_security.run_institution_recycle_schedule()
-returns void language plpgsql set search_path = '' as $$
-declare worker_secret text;
-begin
-  perform v3_security.sweep_expired_institutions();
-  if exists(select 1 from v3_security.institution_deletions where completed_at is null) then
-    select secret into strict worker_secret from v3_security.institution_recycle_worker;
-    perform net.http_post(
-      url := 'https://mysrxucjmdmsexqxxndi.supabase.co/functions/v1/delete-institution',
-      body := '{"action":"scheduled_cleanup"}'::jsonb,
-      headers := jsonb_build_object('Content-Type','application/json','X-Katralix-Recycle-Worker',worker_secret),
-      timeout_milliseconds := 60000
-    );
-  end if;
-end;
-$$;
-revoke all on function v3_security.run_institution_recycle_schedule() from public,anon,authenticated,service_role;
-
--- Install only with the approved release. The job command contains no token.
+-- Deploy delete-institution with gateway JWT verification disabled for the scheduler.
+-- Browser requests still require Auth and the Super Admin role; scheduled requests require
+-- the generated private token. Set endpoint to this environment's function URL after deployment.
 select cron.schedule('katralix-institution-recycle-purge','*/15 * * * *',
   'select v3_security.run_institution_recycle_schedule();');
