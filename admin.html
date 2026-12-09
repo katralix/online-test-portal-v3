@@ -516,7 +516,7 @@ Answer: C"></textarea>
 
 <section id="analytics" class="page" hidden>
  <h1>Advanced Examination Analytics</h1>
- <div class="card"><div class="row"><div class="field"><label for="anaMode">Analysis type</label><select id="anaMode" onchange="renderAnalytics()"><option value="test">Test-wise</option><option value="student">Student-wise</option><option value="class">Class-wise</option></select></div><div class="field"><label for="anaFilter">Filter</label><select id="anaFilter" onchange="renderAnalytics()"></select></div></div><div class="actions"><button class="btn secondary" onclick="refreshAll()">Refresh</button><button class="btn success" onclick="exportAnalytics()">Download Excel</button></div><p class="muted">Submitted attempts only. Student grouping uses the recorded student ID, not verified identity. Class refers to the examination standard, not the student's current directory class.</p></div>
+ <div class="card"><div class="row"><div class="field"><label for="anaMode">Analysis type</label><select id="anaMode" onchange="renderAnalytics()"><option value="test">Test-wise</option><option value="student">Student-wise</option><option value="class">Class-wise</option></select></div><div class="field"><label for="anaFilter">Filter</label><select id="anaFilter" onchange="renderAnalytics()"></select></div></div><div class="actions"><button class="btn secondary" onclick="refreshAll()">Refresh</button><button class="btn success" onclick="exportAnalytics()">Download Excel</button><button class="btn secondary" onclick="exportAnalyticsPDF()">Download PDF</button></div><p class="muted">Submitted attempts only. Student grouping uses the recorded student ID, not verified identity. Class refers to the examination standard, not the student's current directory class.</p></div>
  <div id="anaStats" class="grid"></div><div class="card" id="analyticsContent"></div><div class="card" id="anaQuestions" hidden></div>
 </section>
 
@@ -1889,6 +1889,29 @@ async function renderAnalytics(){
  if(mode!=="test"||!selected||!rows.length)return;
  $("anaQuestions").hidden=false;$("anaQuestions").textContent="Loading question analysis…";
  try{const qs=await fetchAll("questions",q=>q.eq("school_id",school.id).eq("test_id",selected).order("question_no").order("id"));if(revision!==anaRevision)return;const h=["Question","Correct","Wrong","Unanswered","Accuracy %"];const detail=qs.map(q=>{let c=0,w=0,u=0;for(const a of rows){const v=a.answers?.[q.id];if(!letters.includes(v))u++;else if(v===q.answer)c++;else w++;}return [q.question_no,c,w,u,anaFmt(c+w?100*c/(c+w):null)];});$("anaQuestions").innerHTML='<h2>Question-wise performance</h2>'+anaTable(h,detail);anaQuestionExport=[h,...detail];}catch(e){if(revision===anaRevision)$("anaQuestions").textContent="Question analysis unavailable: "+e.message;}
+}
+async function exportAnalyticsPDF(){
+ try{
+  if(anaExport.length<2)throw Error("No analytics to export.");
+  if(!$("anaQuestions").hidden&&$("anaQuestions").textContent.startsWith("Loading question analysis"))throw Error("Wait for question analysis to finish.");
+  const mode=$("anaMode").value,filter=$("anaFilter").selectedOptions[0]?.text||"All";
+  const title=({test:"Test-wise",student:"Student-wise",class:"Class-wise"}[mode]||"Examination")+" Analytics — "+filter;
+  const frame=document.createElement("iframe");
+  Object.assign(frame.style,{position:"fixed",width:"1px",height:"1px",border:"0",opacity:"0",pointerEvents:"none"});
+  document.body.append(frame);
+  try{
+   const doc=frame.contentDocument;
+   doc.open();doc.write('<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:KatralixTamil;src:url("https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/notosanstamil/NotoSansTamil%5Bwdth%2Cwght%5D.ttf") format("truetype");font-weight:100 900}@page{size:A4 landscape;margin:12mm}body{font:10pt KatralixTamil,"Nirmala UI",Latha,Arial,sans-serif;color:#172033}h1{font-size:18pt}h2{font-size:13pt;break-after:avoid}table{border-collapse:collapse;width:100%;margin:10px 0 18px}th,td{border:1px solid #94a3b8;padding:6px;text-align:left;overflow-wrap:anywhere}th{background:#14263d;color:white}thead{display:table-header-group}tr,.analytics-item{break-inside:avoid}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat{border:1px solid #94a3b8;padding:10px}.stat strong{display:block;font-size:16pt}.bar{height:8px;background:#e2e8f0}.bar-fill{height:8px;background:#2563eb}.analytics-item{margin:8px 0}.muted{color:#475569}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}</style></head><body></body></html>');doc.close();
+   doc.title=katralixFilename(title,"Katralix Report");
+   const add=(tag,value)=>{const el=doc.createElement(tag);el.textContent=value;doc.body.append(el);};
+   add("h2","Katralix | Examination Management System");add("h1",school.name);add("h2",title);
+   add("p","Generated: "+new Date().toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST");
+   add("p","Submitted attempts only. Student grouping uses recorded IDs; class refers to examination standard.");
+   for(const id of ["anaStats","analyticsContent","anaQuestions"]){const source=$(id);if(source.hidden)continue;const copy=doc.importNode(source,true);copy.removeAttribute("id");doc.body.append(copy);}
+   if(doc.fonts){try{await doc.fonts.load('10pt KatralixTamil','தமிழ்நாடு கல்வி');}catch(e){console.warn("Tamil font fallback",e);}await doc.fonts.ready;}
+   const win=frame.contentWindow;win.addEventListener("afterprint",()=>frame.remove(),{once:true});win.focus();win.print();
+  }catch(e){frame.remove();throw e;}
+ }catch(e){notify(e.message,true);}
 }
 function exportAnalytics(){try{if(anaExport.length<2)throw Error("No analytics to export.");const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([[school.name],...anaExport]),"Analytics");if(anaQuestionExport.length)XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(anaQuestionExport),"Questions");XLSX.writeFile(book,katralixFilename($("anaMode").value==="test"?(exams.find(e=>e.id===$("anaFilter").value)?.title||"All Examinations"):($("anaFilter").selectedOptions[0]?.text||"All")+" "+($("anaMode").value==="student"?"Students":"Classes"),"Katralix Report")+".xlsx");}catch(e){notify(e.message,true);}}
 
