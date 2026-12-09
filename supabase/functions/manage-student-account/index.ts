@@ -1,3 +1,4 @@
+import { generateStudentPassword } from "../_shared/student-password.ts";
 
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
@@ -323,12 +324,11 @@ Deno.serve(async (req) => {
 
       const email = studentEmail(student.id);
 
-      const password =
-        typeof body.password === "string"
-          ? body.password
-          : "";
+      const automatic = body.generate_password === true && body.password === undefined;
+      const password = automatic ? generateStudentPassword() :
+        typeof body.password === "string" ? body.password : "";
 
-      if (!validPassword(password)) {
+      if (!automatic && !validPassword(password)) {
         return reply({
           error:
             "Password must contain at least 12 characters and no more than 72 bytes",
@@ -383,6 +383,7 @@ Deno.serve(async (req) => {
         success: true,
         email,
         login_identifier: email,
+        ...(automatic ? { password } : {}),
         message: "Institutional student account created",
       });
     }
@@ -399,7 +400,7 @@ Deno.serve(async (req) => {
       if(!student.active||!account.active)return reply({error:"Account inactive"},400);
       const {data:pending,error:pendingError}=await admin.from("student_password_reset_requests").select("requested_at").eq("student_record_id",student.id).is("resolved_at",null).maybeSingle();
       if(pendingError||!pending)return reply({error:"No pending request"},409);
-      const password="Aa1!"+Array.from(crypto.getRandomValues(new Uint8Array(18)),x=>x.toString(16).padStart(2,"0")).join("");
+      const password = generateStudentPassword();
       const {error:resetError}=await admin.auth.admin.updateUserById(account.user_id,{password,app_metadata:{must_change_password:true}});
       if(resetError)return reply({error:"Password reset failed"},400);
       const {error:resolveError}=await admin.from("student_password_reset_requests").update({resolved_at:new Date().toISOString(),resolved_by:authData.user.id}).eq("student_record_id",student.id).eq("requested_at",pending.requested_at).is("resolved_at",null);
@@ -410,12 +411,11 @@ Deno.serve(async (req) => {
 
     if (action === "reset_password") {
 
-      const password =
-        typeof body.password === "string"
-          ? body.password
-          : "";
+      const automatic = body.generate_password === true && body.password === undefined;
+      const password = automatic ? generateStudentPassword() :
+        typeof body.password === "string" ? body.password : "";
 
-      if (!validPassword(password)) {
+      if (!automatic && !validPassword(password)) {
         return reply({
           error:
             "Password must contain at least 12 characters and no more than 72 bytes",
@@ -436,6 +436,7 @@ Deno.serve(async (req) => {
 
       return reply({
         success: true,
+        ...(automatic ? { password } : {}),
         message: "Password updated",
       });
     }
