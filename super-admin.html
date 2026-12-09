@@ -499,6 +499,13 @@ th{background:#f8fafc;white-space:nowrap}
   <div class="card">
    <h2>School Information</h2>
 
+   <label for="regInstitutionType">Institution Type</label>
+   <select id="regInstitutionType" required>
+    <option value="school">School</option>
+    <option value="coaching">Coaching Institute</option>
+    <option value="others">Others</option>
+   </select>
+
    <label>School / College Name</label>
    <input id="regSchoolName" required maxlength="200">
 
@@ -1412,6 +1419,8 @@ $("registerForm").addEventListener("submit",async event=>{
  try{
 
   const payload={
+
+   institution_type:$("regInstitutionType").value,
 
    school_name:$("regSchoolName").value.trim(),
 
