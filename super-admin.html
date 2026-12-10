@@ -302,6 +302,12 @@ th{background:#f8fafc;white-space:nowrap}
  main{margin:0;padding:0}
  body{background:white}
  .card{box-shadow:none}
+ .table-wrap{overflow:visible}
+ #results table{font-size:9px;table-layout:auto}
+ #results th,#results td{padding:4px;white-space:normal;overflow-wrap:anywhere}
+ #results thead{display:table-header-group}
+ #results tr{break-inside:avoid}
+ @page{size:landscape;margin:8mm}
 }
 
 #resourceCapsules{display:grid;grid-template-columns:repeat(auto-fit,minmax(106px,1fr));gap:8px;margin:0 0 20px}
@@ -680,7 +686,7 @@ th{background:#f8fafc;white-space:nowrap}
    <div class="field">
     <label>Search Student</label>
     <input id="studentSearch"
-    placeholder="Student name or ID"
+    placeholder="Student name, ID or registration response"
     oninput="renderResults()">
    </div>
 
@@ -989,6 +995,8 @@ let exams=[];
 let attempts=[];
 let administrators=[];
 let resultData=[];
+let resultFields=[];
+let customReportFailed=false;
 let ready=false;
 let toastTimer;
 let adminRequest=0;
@@ -1221,7 +1229,24 @@ async function refreshAll(initial=false){
   schools=loaded[0];
   profiles=loaded[1];
   exams=loaded[2];
-  attempts=loaded[3].filter(a=>a.submitted_at);
+     attempts=loaded[3].filter(a=>a.submitted_at);
+   customReportFailed=false;
+   try {
+    const responses=new Map();
+    for(let offset=0;;offset+=500){
+     const {data,error}=await db.rpc("super_admin_custom_field_responses",{p_test_id:null,p_school_id:null}).order("attempt_id").range(offset,offset+499);
+     check(error);
+     for(const row of data||[]) responses.set(row.attempt_id,row);
+     if(!data||data.length<500)break;
+    }
+    attempts=attempts.map(a=>{
+     const row=responses.get(a.id);
+     return {...a,custom_responses:row&&row.test_id===a.test_id&&row.school_id===a.school_id?row.custom_responses:null};
+    });
+   }catch(error){
+    customReportFailed=true;
+    notify("Custom field responses unavailable. Refresh Results to retry.",true);
+   }
 
   fillSelectors();
 
@@ -1231,7 +1256,7 @@ async function refreshAll(initial=false){
   renderResults();
   renderAnalytics();
 
-  if(!initial)notify("Dashboard data refreshed.");
+  if(!initial&&!customReportFailed)notify("Dashboard data refreshed.");
 
  }catch(error){
 
@@ -1954,12 +1979,43 @@ function examResults(id){
 
 }
 
+function customResultFields(schoolId,examId){
+ const fields=new Map();
+ for(const e of exams){
+  if((schoolId&&e.school_id!==schoolId)||(examId&&e.id!==examId))continue;
+  for(const f of Array.isArray(e.custom_fields)?e.custom_fields:[]){
+   if(!f||typeof f.key!=="string")continue;
+   const label=String(f.label||f.key);
+   const id=JSON.stringify([f.key,label]);
+   if(!fields.has(id))fields.set(id,{key:f.key,label,tests:new Set()});
+   fields.get(id).tests.add(e.id);
+  }
+ }
+ return [...fields.values()];
+}
+function customResultValue(a,f){
+ if(!f.tests.has(a.test_id))return "—";
+ const r=a.custom_responses;
+ if(!r||typeof r!=="object")return "Unavailable";
+ if(!Object.prototype.hasOwnProperty.call(r,f.key)||r[f.key]==null||r[f.key]==="")return "—";
+ const v=r[f.key];
+ return typeof v==="object"?JSON.stringify(v):String(v);
+}
 function renderResults(){
 
  const schoolId=$("resultSchool").value;
  const examId=$("resultExam").value;
  const search=$("studentSearch").value.trim().toLowerCase();
 
+ resultFields=customResultFields(schoolId,examId);
+ const head=$("resultRows").parentElement.tHead.rows[0];
+ head.querySelectorAll("[data-custom-result]").forEach(el=>el.remove());
+ for(const f of resultFields){
+  const th=document.createElement("th");
+  th.dataset.customResult="1";
+  th.textContent=f.label;
+  head.appendChild(th);
+ }
  const sorted=[...attempts].sort((a,b)=>
   String(a.test_id).localeCompare(String(b.test_id))||
   Number(b.score)-Number(a.score)||
@@ -2004,7 +2060,8 @@ function renderResults(){
 
   (
    String(a.student_name).toLowerCase().includes(search)||
-   String(a.student_id).toLowerCase().includes(search)
+   String(a.student_id).toLowerCase().includes(search)||
+    resultFields.some(f=>f.tests.has(a.test_id)&&customResultValue(a,f).toLowerCase().includes(search))
   )
 
  );
@@ -2043,11 +2100,12 @@ function renderResults(){
 
    <td>${esc(a.unanswered)}</td>
 
-   <td>${esc(fmt(a.submitted_at))}</td>
+       <td>${esc(fmt(a.submitted_at))}</td>
+    ${resultFields.map(f=>`<td>${esc(customResultValue(a,f))}</td>`).join("")}
 
   </tr>
 
- `).join("")||'<tr><td colspan="10">No submitted results found.</td></tr>';
+ `).join("")||`<tr><td colspan="${10+resultFields.length}">No submitted results found.</td></tr>`;
 
 }
 
@@ -2063,7 +2121,7 @@ function exportResults(){
 
    ["Exam Rank","School","Examination","Student Name",
     "Student ID","Score","Correct","Wrong",
-    "Unanswered","Submitted"],
+    "Unanswered","Submitted",...resultFields.map(f=>f.label)],
 
    ...resultData.map(a=>[
 
@@ -2085,7 +2143,8 @@ function exportResults(){
 
     Number(a.unanswered),
 
-    fmt(a.submitted_at)
+    fmt(a.submitted_at),
+    ...resultFields.map(f=>customResultValue(a,f))
 
    ])
 
@@ -2095,7 +2154,8 @@ function exportResults(){
 
   sheet["!cols"]=[
    {wch:12},{wch:30},{wch:30},{wch:25},{wch:18},
-   {wch:10},{wch:10},{wch:10},{wch:15},{wch:28}
+   {wch:10},{wch:10},{wch:10},{wch:15},{wch:28},
+   ...resultFields.map(()=>({wch:25}))
   ];
 
   const book=XLSX.utils.book_new();
