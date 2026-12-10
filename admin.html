@@ -479,7 +479,7 @@ Answer: C"></textarea>
   <select id="resultTest" onchange="renderResults()"></select>
 
   <label>Search Student</label>
-  <input id="studentSearch" placeholder="Name or student ID" oninput="renderResults()">
+  <input id="studentSearch" placeholder="Name, student ID or custom response" oninput="renderResults()">
 
   <div class="actions">
    <button class="btn secondary" onclick="refreshAll()">Refresh Results</button>
@@ -836,7 +836,29 @@ async function refreshAll(){
     .order("id")
   );
 
-  attempts=attempts.filter(a=>a.submitted_at);
+    attempts=attempts.filter(a=>a.submitted_at);
+
+  // Retrieve custom field responses for admin reports.
+  try {
+   const responseMap = new Map();
+   const pageSize = 500;
+   for (let offset = 0; ; offset += pageSize) {
+    const {data, error} = await db.rpc("admin_custom_field_responses", {p_test_id: null})
+     .order("attempt_id", {ascending: true})
+     .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const rows = data || [];
+    for (const row of rows) responseMap.set(row.attempt_id, row);
+    if (rows.length < pageSize) break;
+   }
+   attempts = attempts.map(a => {
+    const row = responseMap.get(a.id);
+    return {...a, custom_responses: row && row.test_id === a.test_id ? row.custom_responses : null};
+   });
+  } catch (error) {
+   console.warn("Custom field reporting unavailable");
+   notify("Custom field responses could not be loaded.", true);
+  }
   attemptHistory=await fetchAll("attempt_history",q=>q.select("id,school_id,test_id,student_id,student_name,score,submitted_at,archived_at").eq("school_id",school.id).order("submitted_at").order("id"));
 
   fillSelectors();
@@ -1014,13 +1036,18 @@ function showExamImport(){$("importTest").value=workspaceExamId;$("import").hidd
 function renderExamWorkspace(){const e=exams.find(x=>x.id===workspaceExamId);if(!e)return;const id=e.id,rows=attempts.filter(a=>a.test_id===id).sort((a,b)=>Number(b.score)-Number(a.score)),ps=rows.map(a=>anaPct(a,e)).filter(v=>v!==null&&Number.isFinite(v));$("workspaceTitle").textContent=e.title;const state=examStatus(e);$("workspaceStatus").className="examState "+state.toLowerCase();$("workspaceStatus").textContent=state==="Upcoming"?"Published":state;$("workspaceMeta").innerHTML=[[usesBatches()?"Batch / Category":"Standard / Category",examGrouping(e)||"—"],["Duration",e.minutes+" minutes"],["Start (IST)",e.start_at?fmt(e.start_at):"Not scheduled"],["End (IST)",e.start_at?fmt(new Date(Date.parse(e.start_at)+Number(e.minutes)*60000).toISOString()):"Not scheduled"]].map(([k,v])=>'<div><span class="muted">'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join("");const tabs=arrangeExamTabs(e);if(!tabs.some(([k])=>k===workspaceTab)){examTab(tabs[0][0]);return;}const stats=(items)=>'<div class="grid">'+items.map(([k,v])=>`<div class="stat">${esc(k)}<strong>${esc(v)}</strong></div>`).join("")+'</div>';const pct=v=>v===null?"—":anaFmt(v)+"%";
 $("examPaneAnalytics").innerHTML='<h2>Examination Report</h2>'+stats([["Completed submissions",rows.length],["Average",pct(anaAvg(ps))],["Highest",pct(ps.length?Math.max(...ps):null)]])+'<h3>Students who completed the examination</h3><input id="workspaceResultSearch" placeholder="Search student name or ID" oninput="renderWorkspaceReport()"><div id="workspaceReportRows"></div><div class="actions"><button class="btn danger" onclick="exportWorkspaceReport(false)">Download PDF</button><button class="btn success" onclick="exportWorkspaceReport(true)">Download Excel</button><button class="btn secondary" onclick="refreshAll()">Refresh report</button></div>';renderWorkspaceReport();
 $("examPaneSettings").innerHTML=`<h2>Examination Publication</h2><p class="muted">Access: ${esc(e.access_type||"legacy")}</p><div class="examSettings"><button class="btn secondary" onclick="copyLink('${id}')">Copy exam link</button><button class="btn secondary" onclick="copyExamInvitation('${id}')">Copy WhatsApp invitation</button><button class="btn secondary" onclick="openStudent('${id}')">Preview exam</button><button class="btn secondary" onclick="editExam('${id}')">Edit examination / schedule</button><button class="btn ${e.published?"danger":"success"}" onclick="togglePublish('${id}')" ${state==="Completed"?"disabled":""}>${e.published?"Unpublish":"Publish"} examination</button><button class="btn secondary" onclick="toggleSheet('${id}')">${e.release_answer_sheet?"Withdraw":"Authorize"} answer sheets</button><button class="btn danger" onclick="deleteExam('${id}')">Delete examination</button></div>`;}
-function workspaceReportData(){const e=exams.find(x=>x.id===workspaceExamId);if(!e)return [];const rows=attempts.filter(a=>a.test_id===e.id).sort((a,b)=>Number(b.score)-Number(a.score)||Date.parse(a.submitted_at)-Date.parse(b.submitted_at));let rank=0,last=null;return rows.map((a,i)=>{const s=Number(a.score);if(i===0||s!==last)rank=i+1;last=s;return [rank,String(a.student_name||""),String(a.student_id||""),s,Number(a.correct),Number(a.wrong),Number(a.unanswered),fmt(a.submitted_at)];});}
+// Reporting-only adapter: authorized response retrieval is a separate prerequisite.
+function reportFields(id){const fields=exams.find(e=>e.id===id)?.custom_fields;return Array.isArray(fields)?fields.filter(f=>f&&typeof f.key==="string"&&typeof f.label==="string"):[];}
+function reportValues(a){return reportFields(a.test_id).map(f=>{const v=a.custom_responses?.[f.key];return v==null?(a.custom_responses?"":"Unavailable"):String(v);});}
+function reportHeaders(id,base){return [...base,...reportFields(id).map(f=>f.label)];}
+function workspaceHeaders(){return reportHeaders(workspaceExamId,workspaceReportHeaders);}
+function workspaceReportData(){const e=exams.find(x=>x.id===workspaceExamId);if(!e)return [];const rows=attempts.filter(a=>a.test_id===e.id).sort((a,b)=>Number(b.score)-Number(a.score)||Date.parse(a.submitted_at)-Date.parse(b.submitted_at));let rank=0,last=null;return rows.map((a,i)=>{const s=Number(a.score);if(i===0||s!==last)rank=i+1;last=s;return [rank,String(a.student_name||""),String(a.student_id||""),s,Number(a.correct),Number(a.wrong),Number(a.unanswered),fmt(a.submitted_at),...reportValues(a)];});}
 const workspaceReportHeaders=["Rank","Student Name","Student ID","Score","Correct","Wrong","Unanswered","Submitted (IST)"];
 function historyFor(a){return attemptHistory.filter(h=>h.test_id===a.test_id&&String(h.student_id).trim().toLowerCase()===String(a.student_id).trim().toLowerCase());}
 function attemptControls(a){const h=historyFor(a);return '<span class="pastScores">'+esc(h.map(x=>x.score).join(", ")||"—")+'</span> <button type="button" class="miniReset" title="Archive and reset attempt" aria-label="Archive and reset attempt" onclick="resetAttempt(\''+esc(a.id)+'\')">↻</button>';}
 function archivedReport(id){const rows=attemptHistory.filter(h=>h.test_id===id);return rows.length?'<h3>Archived attempts</h3>'+anaTable(["Student","ID","Score","Submitted","Reset at"],rows.map(h=>[h.student_name,h.student_id,h.score,fmt(h.submitted_at),fmt(h.archived_at)])):"";}
 async function resetAttempt(id){const a=attempts.find(x=>x.id===id);if(!a)return; if(!confirm("Archive score "+a.score+" for "+a.student_name+" and allow a fresh attempt if the exam is open?"))return;try{const {error}=await db.rpc("reset_completed_attempt",{p_attempt:id});check(error);await refreshAll();if(workspaceExamId)renderExamWorkspace();notify("Attempt archived and reset.");}catch(e){notify(e.message,true);}}
-function renderWorkspaceReport(){const host=$("workspaceReportRows");if(!host)return;const q=$("workspaceResultSearch").value.trim().toLowerCase();const rows=workspaceReportData().filter(r=>[r[1],r[2]].some(v=>v.toLowerCase().includes(q)));host.innerHTML=(rows.length?'<div class="table-wrap"><table><thead><tr>'+[...workspaceReportHeaders,"Previous scores / Reset"].map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>{const a=attempts.find(x=>x.test_id===workspaceExamId&&String(x.student_id)===r[2]&&fmt(x.submitted_at)===r[7]);return '<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'<td>'+(a?attemptControls(a):"")+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="muted">No submitted results found.</p>')+archivedReport(workspaceExamId);}
+function renderWorkspaceReport(){const host=$("workspaceReportRows");if(!host)return;const q=$("workspaceResultSearch").value.trim().toLowerCase();const rows=workspaceReportData().filter(r=>[r[1],r[2],...r.slice(8)].some(v=>String(v).toLowerCase().includes(q)));host.innerHTML=(rows.length?'<div class="table-wrap"><table><thead><tr>'+[...workspaceHeaders(),"Previous scores / Reset"].map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>{const a=attempts.find(x=>x.test_id===workspaceExamId&&String(x.student_id)===r[2]&&fmt(x.submitted_at)===r[7]);return '<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'<td>'+(a?attemptControls(a):"")+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="muted">No submitted results found.</p>')+archivedReport(workspaceExamId);}
 function katralixFilename(...parts){return parts.map(p=>String(p??"").replace(/[<>:"/\\|?*\x00-\x1f]/g," ").replace(/\s+/g," ").trim().replace(/[. ]+$/g,"")).filter(Boolean).join(" - ");}
 function reportHasTamil(...values){return /[\u0B80-\u0BFF]/u.test(JSON.stringify(values));}
 async function printTamilReport(title,headers,rows,filename,summary=""){
@@ -1038,7 +1065,7 @@ async function printTamilReport(title,headers,rows,filename,summary=""){
  const win=frame.contentWindow;win.addEventListener("afterprint",()=>frame.remove(),{once:true});win.focus();win.print();
  }catch(error){frame.remove();throw error;}
 }
-async function exportWorkspaceReport(excel){try{const e=exams.find(x=>x.id===workspaceExamId),rows=workspaceReportData();if(!e||!rows.length)throw new Error("No submitted results to export.");const name=katralixFilename(e.title,"Katralix Report");if(excel){const sheet=XLSX.utils.aoa_to_sheet([[school.name],[e.title],["Completed submissions",rows.length],[],workspaceReportHeaders,...rows]);sheet["!cols"]=[8,28,18,12,12,12,15,28].map(wch=>({wch}));const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Results");XLSX.writeFile(book,name+".xlsx");}else{if(reportHasTamil(school.name,e.title,rows)){await printTamilReport(e.title,workspaceReportHeaders,rows,name+".pdf","Completed submissions: "+rows.length);return;}const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:"landscape"});doc.setFontSize(16);doc.text(school.name,14,16);doc.setFontSize(11);doc.text(e.title,14,24);doc.text("Completed submissions: "+rows.length,14,31);doc.autoTable({startY:37,head:[workspaceReportHeaders],body:rows,styles:{fontSize:9},headStyles:{fillColor:[20,38,61]}});doc.save(name+".pdf");}}catch(error){notify(error.message,true);}}
+async function exportWorkspaceReport(excel){try{const e=exams.find(x=>x.id===workspaceExamId),rows=workspaceReportData();if(!e||!rows.length)throw new Error("No submitted results to export.");const name=katralixFilename(e.title,"Katralix Report");if(excel){const sheet=XLSX.utils.aoa_to_sheet([[school.name],[e.title],["Completed submissions",rows.length],[],workspaceHeaders(),...rows]);sheet["!cols"]=[8,28,18,12,12,12,15,28].map(wch=>({wch}));const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Results");XLSX.writeFile(book,name+".xlsx");}else{if(reportHasTamil(school.name,e.title,rows)){await printTamilReport(e.title,workspaceHeaders(),rows,name+".pdf","Completed submissions: "+rows.length);return;}const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:"landscape"});doc.setFontSize(16);doc.text(school.name,14,16);doc.setFontSize(11);doc.text(e.title,14,24);doc.text("Completed submissions: "+rows.length,14,31);doc.autoTable({startY:37,head:[workspaceHeaders()],body:rows,styles:{fontSize:9},headStyles:{fillColor:[20,38,61]}});doc.save(name+".pdf");}}catch(error){notify(error.message,true);}}
 async function toggleSheet(id){
  const e=exams.find(x=>x.id===id); if(!e)return;
  if(!confirm(e.release_answer_sheet?'Withdraw access to answer sheets?':(['public','legacy'].includes(e.access_type)?'Authorize answer sheets immediately after individual submission? Other candidates may still be taking the exam.':'Authorize answer sheets? Students can access them only after global closure and finalization.')))return;
@@ -1762,8 +1789,11 @@ function renderResults(){
 
  resultData=ranked.filter(a=>
   String(a.student_name).toLowerCase().includes(search)||
-  String(a.student_id).toLowerCase().includes(search)
+  String(a.student_id).toLowerCase().includes(search)||reportValues(a).some(v=>v!=="Unavailable"&&v.toLowerCase().includes(search))
  );
+ const header=$("resultRows").previousElementSibling.rows[0];
+ header.querySelectorAll("[data-custom-report]").forEach(n=>n.remove());
+ for(const f of reportFields(id)){const th=document.createElement("th");th.dataset.customReport="1";th.textContent=f.label;header.insertBefore(th,header.cells[header.cells.length-2]);}
 
  const scores=rows.map(a=>Number(a.score));
 
@@ -1781,9 +1811,9 @@ function renderResults(){
    <td>${esc(a.correct)}</td>
    <td>${esc(a.wrong)}</td>
    <td>${esc(a.unanswered)}</td>
-   <td>${esc(fmt(a.submitted_at))}</td><td><button class="btn secondary" onclick="openRankCard(${i})">Rank card</button></td><td>${attemptControls(a)}</td>
+   <td>${esc(fmt(a.submitted_at))}</td>${reportValues(a).map(v=>`<td>${esc(v)}</td>`).join("")}<td><button class="btn secondary" onclick="openRankCard(${i})">Rank card</button></td><td>${attemptControls(a)}</td>
   </tr>
- `).join("")||'<tr><td colspan="10">No submitted results found.</td></tr>';
+ `).join("")||`<tr><td colspan="${10+reportFields(id).length}">No submitted results found.</td></tr>`;
 }
 
 
@@ -1793,6 +1823,7 @@ function openRankCard(index){
  const total=anaTotal(a), max=total*Number(e.marks), answered=Number(a.correct)+Number(a.wrong);
  const count=attempts.filter(x=>x.test_id===e.id).length;
  const rows=[["Student",a.student_name],["Student ID",a.student_id],[usesBatches()?"Batch / Category":"Class",usesBatches()?examGrouping(e):e.school_standard],["Rank",`${a.rank} of ${count}`],["Score",`${a.score} / ${max}`],["Percentage",max>0?anaFmt(100*Number(a.score)/max)+"%":"N/A"],["Correct",a.correct],["Wrong",a.wrong],["Unanswered",a.unanswered],["Accuracy",answered?anaFmt(100*Number(a.correct)/answered)+"%":"N/A"],["Submitted",fmt(a.submitted_at)]];
+ rows.push(...reportFields(a.test_id).map((f,i)=>[f.label,reportValues(a)[i]]));
  const w=window.open("","_blank");if(!w)return notify("Allow popups to open the rank card.",true);
  w.opener=null;
  w.document.open();w.document.write(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Student Rank Card</title><style>body{font:16px Arial,sans-serif;color:#14263d;margin:32px auto;max-width:680px;padding:16px}article{border:2px solid #14263d;padding:30px;border-radius:12px}h1,h2{text-align:center}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid #ddd}button{padding:12px;margin-bottom:16px}small{display:block;margin-top:24px}@media print{button{display:none}body{margin:0}article{break-inside:avoid}}</style><button id="print">Print / Save as PDF</button><article><h2>${esc(school.name)}</h2><h1>Student Rank Card</h1><h2>${esc(e.title)}</h2><table>${rows.map(([k,v])=>`<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table><small>Rank among submitted attempts for this examination. Equal scores share the same rank. Identity is based on recorded examination details.</small></article></html>`);w.document.close();w.document.getElementById("print").onclick=()=>w.print();
@@ -1807,7 +1838,7 @@ function exportRows(){
   Number(a.correct),
   Number(a.wrong),
   Number(a.unanswered),
-  fmt(a.submitted_at)
+  fmt(a.submitted_at),...reportValues(a)
  ]);
 }
 
@@ -1819,10 +1850,7 @@ function exportExcel(){
  try{
   if(!resultData.length)throw new Error("No results to export.");
 
-  const headers=[
-   "Rank","Student Name","Student ID","Score",
-   "Correct","Wrong","Unanswered","Submitted"
-  ];
+  const headers=reportHeaders($("resultTest").value,["Rank","Student Name","Student ID","Score","Correct","Wrong","Unanswered","Submitted"]);
 
   const sheet=XLSX.utils.aoa_to_sheet([
    [school.name],
@@ -1850,7 +1878,7 @@ async function exportPDF(){
  try{
   if(!resultData.length)throw new Error("No results to export.");
 
-  if(reportHasTamil(school.name,exportTitle(),exportRows())){await printTamilReport(exportTitle(),["Rank","Student Name","Student ID","Score","Correct","Wrong","Unanswered","Submitted"],exportRows(),katralixFilename(exportTitle(),"Katralix Report")+".pdf");return;}
+  if(reportHasTamil(school.name,exportTitle(),exportRows())){await printTamilReport(exportTitle(),reportHeaders($("resultTest").value,["Rank","Student Name","Student ID","Score","Correct","Wrong","Unanswered","Submitted"]),exportRows(),katralixFilename(exportTitle(),"Katralix Report")+".pdf");return;}
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:"landscape"});
 
@@ -1862,10 +1890,7 @@ async function exportPDF(){
 
   doc.autoTable({
    startY:32,
-   head:[[
-    "Rank","Student Name","Student ID","Score",
-    "Correct","Wrong","Unanswered","Submitted"
-   ]],
+   head:[reportHeaders($("resultTest").value,["Rank","Student Name","Student ID","Score","Correct","Wrong","Unanswered","Submitted"])],
    body:exportRows(),
    styles:{fontSize:9},
    headStyles:{fillColor:[20,38,61]}
