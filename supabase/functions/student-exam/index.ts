@@ -105,7 +105,7 @@ async function identity(req: Request) {
 }
 Deno.serve(async (req) => {
   const origin = req.headers.get("Origin");
-  const allowedOrigins = new Set(["https://selvatamilan006-boop.github.io", "https://katralix.pages.dev", "https://feature-institution-types.katralix.pages.dev"]);
+  const allowedOrigins = new Set([Deno.env.get("DEMO_FRONTEND_ORIGIN")].filter((origin): origin is string => !!origin));
   const originAllowed = origin !== null && allowedOrigins.has(origin);
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",

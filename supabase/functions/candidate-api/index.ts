@@ -5,10 +5,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 // Production CORS Security Hardening
 // ==========================================
 
-const allowedOrigins = new Set([
-  'https://selvatamilan006-boop.github.io',
-  'https://katralix.pages.dev', 'https://feature-institution-types.katralix.pages.dev'
-]);
+const allowedOrigins = new Set([Deno.env.get("DEMO_FRONTEND_ORIGIN")].filter((origin): origin is string => !!origin));
 
 Deno.serve(async (req) => {
 

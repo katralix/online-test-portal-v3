@@ -1,6 +1,6 @@
 import { generateStudentPassword } from "../_shared/student-password.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
-const allowedOrigins = new Set(["https://katralix.pages.dev", "https://feature-institution-types.katralix.pages.dev"]);
+const allowedOrigins = new Set([Deno.env.get("DEMO_FRONTEND_ORIGIN")].filter((origin): origin is string => !!origin));
 Deno.serve(async req => {
  const origin = req.headers.get("Origin");
  const originAllowed = origin !== null && allowedOrigins.has(origin);

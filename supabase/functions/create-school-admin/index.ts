@@ -38,7 +38,7 @@ async function readBody(req: Request, limit: number): Promise<{raw: string; stat
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("Origin");
-  const allowedOrigins = new Set(["https://katralix.pages.dev", "https://feature-institution-types.katralix.pages.dev"]);
+  const allowedOrigins = new Set([Deno.env.get("DEMO_FRONTEND_ORIGIN")].filter((origin): origin is string => !!origin));
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
