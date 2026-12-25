@@ -1213,18 +1213,24 @@ async function togglePublish(id){
 
 async function deleteExam(id){
  try{
-  await ensureEditable(id);
+  const exam=exams.find(e=>e.id===id);
+  if(!exam)throw new Error("Examination not found. Refresh and try again.");
+  if(exam.published)throw new Error("Unpublish the examination before deleting it.");
 
-  if(!confirm("Permanently delete this examination and its questions?"))return;
+  if(!confirm("Permanently delete \""+exam.title+"\"? This also deletes its questions, all student attempts, answer records, results and any archived scores. Active sessions will end. This cannot be undone."))return;
+  if(prompt('Type DELETE to permanently remove this examination and all its student records:')!=="DELETE")return;
 
-  const {error}=await db.from("tests")
+  const {data,error}=await db.from("tests")
    .delete()
    .eq("id",id)
-   .eq("school_id",school.id);
+   .eq("school_id",school.id)
+   .select("id")
+   .maybeSingle();
 
   check(error);
+  if(!data)throw new Error("Examination not deleted. Refresh and check your permissions.");
   await refreshAll();
-  notify("Examination deleted.");
+  notify("Examination and its student records deleted.");
 
  }catch(error){
   notify(error.message,true);
